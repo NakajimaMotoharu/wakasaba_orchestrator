@@ -27,6 +27,20 @@ public class WksConstants {
      */
     public static final int SERVER_NAS = 5;
 
+    // モード定数
+    /**
+     * 通常業務_朝バッチ実行モード
+     */
+    public static final String MODE_DAILY = "daily";
+    /**
+     * 特殊業務_システム停止モード
+     */
+    public static final String MODE_STOP = "stop";
+    /**
+     * 特殊業務_システム起動モード
+     */
+    public static final String MODE_START = "start";
+
     // ファイルパス
     /**
      * wakasaba_orchestratorディレクトリ
@@ -85,7 +99,11 @@ public class WksConstants {
     /**
      * 再起動コマンド
      */
-    public static final String CMD_SHUTDOWN = "sudo shutdown -r now";
+    public static final String CMD_REBOOT = "sudo shutdown -r now";
+    /**
+     * シャットダウンコマンド
+     */
+    public static final String CMD_SHUTDOWN = "sudo shutdown -h now";
     /**
      * PaperMCダウンロードコマンド
      */
@@ -305,7 +323,7 @@ public class WksConstants {
     /**
      * 引数異常時に表示するUSAGE
      */
-    public static final String OTHER_ARGS_MSG = "The length of the arguments must be 6.";
+    public static final String OTHER_ARGS_MSG = "The length of the arguments must be 2.";
     /**
      * タイムゾーン
      */
@@ -362,4 +380,12 @@ public class WksConstants {
      * ローカルホストIPの出力
      */
     public static final String OTHER_IP_LOCALHOST = "localhost";
+    /**
+     * コマンドが異常終了した際の例外内容
+     */
+    public static final String OTHER_CMD_RET_ABNORMAL = "The command terminated abnormally: host = %s: exit_code = %d: command = %s";
+    /**
+     * モードが見つからなかった時の例外内容
+     */
+    public static final String OTHER_MODE_NOTFOUND = "The mode you specified could not be found: %s";
 }
