@@ -24,7 +24,8 @@
 |----------------------------------|------------|------------------|------------------------------------------------------------------------------|
 | `update`                         | `void`     | `public static`  | `sudo apt update` を実行する                                                 |
 | `upgrade`                        | `void`     | `public static`  | `sudo apt upgrade -y` を実行する                                             |
-| `shutdown`                       | `void`     | `public static`  | `sudo shutdown -r now` を実行する                                            |
+| `reboot`                         | `void`     | `public static`  | `sudo shutdown -r now` を実行する                                            |
+| `shutdown`                       | `void`     | `public static`  | `sudo shutdown -h now` を実行する                                            |
 | `stopPaperMC`                    | `void`     | `public static`  | `sudo systemctl stop papermc` を実行する                                     |
 | `startSchubert`                  | `void`     | `public static`  | Schubert起動シェルを実行する                                                 |
 | `stopSchubert`                   | `void`     | `public static`  | Schubert停止シェルを実行する                                                 |
@@ -43,16 +44,18 @@
 
 ## 処理フロー
 
-### `update` / `upgrade` / `shutdown` / `stopPaperMC` / `startPaperMC` / `startSchubert` /
+### `update` / `upgrade` / `reboot` / `shutdown` / `stopPaperMC` / `startPaperMC` / `startSchubert` /
 
 `stopSchubert` / `backupPaperMC`
 
-各メソッドは対応する定数コマンドを引数として `runCommand(ci, コマンド定数)` を呼び出す単純なラッパー。
+各メソッドは対応するコマンド定数を `runCommand`
+に渡す。更新時だけ3引数版にtrueを渡して終了コードを確認する。2引数版はfalseに委譲し、findmnt等の判定は従来どおり標準出力を使用する。
 
 | メソッド名      | 実行コマンド（定数名） |
 |-----------------|------------------------|
 | `update`        | `CMD_UPDATE`           |
 | `upgrade`       | `CMD_UPGRADE`          |
+| `reboot`        | `CMD_REBOOT`           |
 | `shutdown`      | `CMD_SHUTDOWN`         |
 | `stopPaperMC`   | `CMD_PAPERMC_END`      |
 | `startSchubert` | `CMD_SCHUBERT_START`   |
@@ -103,33 +106,34 @@ PaperMCの最新正式版および対応するPl3xMapのJARをリモートサー
 3. Curl.exec → sha512Json → expectedSHA512（Pl3xMap の SHA512 期待値。バージョン不一致時 null）
 
 [PaperMC 検証・配置]
+（以下の各executeでは、標準出力・標準エラーを実行中に行単位で登録）
 4. waitForBecomeActive(ci)
-5. SshExec(ci, CMD_PAPERMC_HASH).execute() → ret（sha256sum 出力）
-6. CMDを実行前、OUT配列を実行後にAplLogへ追加
+5. 実行コマンドをCMDに1回登録
+6. SshExec(ci, CMD_PAPERMC_HASH).execute() → ret（sha256sum 出力）
 7. ret[0].substring(0, 64) == expectedSHA256 ?
    Yes:
      8.  waitForBecomeActive(ci)
-     9.  SshExec(ci, CMD_PAPERMC_RM).execute()  → 本番 JAR を削除
-     10. CMDは実行前、OUTは実行後にAplLogへ追加
+     9. 実行コマンドをCMDに1回登録
+     10. SshExec(ci, CMD_PAPERMC_RM).execute()  → 本番 JAR を削除
      11. waitForBecomeActive(ci)
-     12. SshExec(ci, CMD_PAPERMC_MV).execute()  → DL ファイルを本番へ移動
-     13. CMDは実行前、OUTは実行後にAplLogへ追加
+     12. 実行コマンドをCMDに1回登録
+     13. SshExec(ci, CMD_PAPERMC_MV).execute()  → DL ファイルを本番へ移動
    No: スキップ（ハッシュ不一致のため移動しない）
 
 [Pl3xMap 旧ファイル削除（常に実行）]
 14. waitForBecomeActive(ci)
-15. SshExec(ci, CMD_PL3XMAP_RM).execute()  → 本番プラグイン JAR を削除
-16. CMDは実行前、OUTは実行後にAplLogへ追加
+15. 実行コマンドをCMDに1回登録
+16. SshExec(ci, CMD_PL3XMAP_RM).execute()  → 本番プラグイン JAR を削除
 
 [Pl3xMap 検証・配置（expectedSHA512 != null の場合のみ）]
 17. waitForBecomeActive(ci)
-18. SshExec(ci, CMD_PL3XMAP_HASH).execute() → ret（sha512sum 出力）
-19. CMDは実行前、OUTは実行後にAplLogへ追加
+18. 実行コマンドをCMDに1回登録
+19. SshExec(ci, CMD_PL3XMAP_HASH).execute() → ret（sha512sum 出力）
 20. ret[0].substring(0, 128) == expectedSHA512 ?
     Yes:
       21. waitForBecomeActive(ci)
-      22. SshExec(ci, CMD_PL3XMAP_MV).execute() → DL ファイルを本番へ移動
-      23. CMDは実行前、OUTは実行後にAplLogへ追加
+      22. 実行コマンドをCMDに1回登録
+      23. SshExec(ci, CMD_PL3XMAP_MV).execute() → DL ファイルを本番へ移動
     No: スキップ
 ```
 
@@ -142,15 +146,13 @@ PaperMCの最新正式版および対応するPl3xMapのJARをリモートサー
 
 ---
 
-### `runCommand(ConnectionInformation ci, String cmd)` ※private
+### `runCommand(ConnectionInformation ci, String cmd)` ※private / `runCommand(ConnectionInformation ci, String cmd, boolean checkExitCode)`
 
 ```
-1. waitForBecomeActive(ci)
-2. SshExec(ci, cmd)を生成
-3. AplLog.outCommandLog(ci.host(), cmd)でCMDを追加
-4. execute() → ret（終了後の標準出力配列）
-5. AplLog.outOutputLog(ci.host(), ret)でOUTを追加
-6. retを返す
+1. 2引数版ならcheckExitCode=falseで3引数版へ委譲する
+2. waitForBecomeActive(ci)後、SshExec(ci, cmd, checkExitCode)を生成する
+3. AplLog.outCommandLog(ci.host(), cmd)でCMDを1回登録する
+4. execute()の標準出力配列をそのまま返す。呼び出し側でOUTを再登録しない
 ```
 
 ---
@@ -214,12 +216,12 @@ NAS自身を除外する責務は `WksWorkFlow` にあり、ここでは指定�
 
 ## 例外
 
-| 例外クラス                   | 発生条件                                                                                          |
-|------------------------------|---------------------------------------------------------------------------------------------------|
-| `JSchException`              | SSH 接続・チャンネル接続失敗                                                                      |
-| `InterruptedException`       | SSH コマンド実行中の割り込み・ポーリングスリープ中の割り込み                                      |
-| `IOException`                | SSH標準出力の読み取り失敗・HTTP通信失敗・バージョンファイルのオープン失敗・管理端末の時刻取得失敗 |
-| `RuntimeException`（非検査） | PaperMC正式版が全系列に見つからない場合・マウント状態不一致・復帰待ち超過                         |
+| 例外クラス                   | 発生条件                                                                                                        |
+|------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| `JSchException`              | SSH 接続・チャンネル接続失敗                                                                                    |
+| `InterruptedException`       | SSH コマンド実行中の割り込み・ポーリングスリープ中の割り込み                                                    |
+| `IOException`                | SSHの標準出力・標準エラーの読み取り失敗・HTTP通信失敗・バージョンファイルのオープン失敗・管理端末の時刻取得失敗 |
+| `RuntimeException`（非検査） | PaperMC正式版が全系列に見つからない場合・マウント状態不一致・復帰待ち超過・更新終了コード異常                   |
 
 ---
 
@@ -242,9 +244,3 @@ NAS自身を除外する責務は `WksWorkFlow` にあり、ここでは指定�
 - `movePaperMc` における Pl3xMap の旧ファイル削除（`CMD_PL3XMAP_RM`）は、新バージョンのダウンロード有無に関わらず**常に実行
   **される。
 - `wgetPaperMc` と `movePaperMc` の両方で独立して API を呼び出してバージョン情報を取得する。
-
-## 備考（将来対応）
-
-- 将来対応1（ローカル大量出力時の停止リスク）：BashExecは終了待ちの後に標準出力を読み取るため、パイプが満杯になると子プロセスとJava側が相互待ちになる可能性がある。現在の運用では許容し、今回の変更では未解消とする。
-- 将来対応2（SSH標準出力の逐次ログ化）：SshExecは標準出力を配列に蓄積し、コマンド終了後にSshCommandからAplLogへ渡す。実行中の進捗は記録しない現行仕様を許容し、将来対応1とあわせて見直す。
-- 上記2件は解消済みではなく、明示的に保留した事項である。

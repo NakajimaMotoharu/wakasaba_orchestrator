@@ -72,6 +72,60 @@ public class WksWorkFlow {
     }
 
     /**
+     * システムシャットダウン
+     *
+     * @param servers サーバ情報ファイルパス
+     * @throws IOException          SSH・BASH実行失敗時
+     * @throws InterruptedException SSH・BASH実行失敗時
+     * @throws JSchException        SSH・BASH実行失敗時
+     */
+    public static void execShutdown(String[] servers) throws IOException, InterruptedException, JSchException {
+
+        // サーバの接続情報を取得
+        ConnectionInformation[] cis = setConnectionInformation(servers);
+
+        // サーバが全て接続可能か確認
+        if (!isAllAlive(cis)) {
+            // 接続不可能である警告メッセージをログに出力
+            AplLog.getInstance().outExceptionLog(WksConstants.OTHER_IP_LOCALHOST, WksConstants.OTHER_NOT_ALIVE_MSG);
+            // 呼び出し元に復帰する
+            return;
+        }
+
+        // システム停止
+        systemStop(cis);
+
+        // NASマウント解除
+        allUMount(cis);
+
+        // システムシャットダウン
+        allShutdown(cis);
+    }
+
+    /**
+     * システム起動
+     *
+     * @param servers サーバ情報ファイルパス
+     * @throws IOException          SSH・BASH実行失敗時
+     * @throws InterruptedException SSH・BASH実行失敗時
+     * @throws JSchException        SSH・BASH実行失敗時
+     */
+    public static void execStart(String[] servers) throws IOException, InterruptedException, JSchException {
+
+        // サーバの接続情報を取得
+        ConnectionInformation[] cis = setConnectionInformation(servers);
+
+        // サーバ再起動完了待機
+        allRebootComplete(cis);
+
+        // NASマウント
+        allMount(cis);
+
+        // システム起動
+        systemStart(cis);
+    }
+
+    /**
      * サーバの接続情報を一括設定
      *
      * @param servers サーバ情報ファイルパス
@@ -127,6 +181,22 @@ public class WksWorkFlow {
         // 全機に対してコマンド実行
         for (ConnectionInformation ci : cis) {
             // 再起動コマンドの実行
+            SshCommand.reboot(ci);
+        }
+    }
+
+    /**
+     * サーバ全機シャットダウン
+     *
+     * @param cis サーバ接続情報配列
+     * @throws JSchException        SSHコマンド実行に失敗
+     * @throws IOException          SSHコマンド標準出力取得に失敗
+     * @throws InterruptedException SSHコマンド実行に失敗
+     */
+    private static void allShutdown(ConnectionInformation[] cis) throws JSchException, IOException, InterruptedException {
+        // 全機に対してコマンド実行
+        for (ConnectionInformation ci : cis) {
+            // シャットダウンコマンドの実行
             SshCommand.shutdown(ci);
         }
     }

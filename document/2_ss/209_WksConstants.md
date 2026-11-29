@@ -25,6 +25,14 @@
 | `SERVER_VPN`      | `int` | `4` | VPNサーバ                     |
 | `SERVER_NAS`      | `int` | `5` | NASサーバ（共有操作から除外） |
 
+### 実行モード定数
+
+| 定数名       | 型       | 値        | 用途                       |
+|--------------|----------|-----------|----------------------------|
+| `MODE_DAILY` | `String` | `"daily"` | 通常業務：朝バッチ         |
+| `MODE_STOP`  | `String` | `"stop"`  | 特殊業務：臨時の停止       |
+| `MODE_START` | `String` | `"start"` | 特殊業務：電源投入後の起動 |
+
 ### ファイルパス系
 
 | 定数名                           | 型       | 値                                           | 説明                                                        |
@@ -47,7 +55,8 @@
 |--------------------------|----------|--------------------------------------------------------------------------------|-------------------------------------------------------------|
 | `CMD_UPDATE`             | `String` | `"sudo apt update"`                                                            | パッケージリスト更新コマンド                                |
 | `CMD_UPGRADE`            | `String` | `"sudo apt upgrade -y"`                                                        | パッケージアップグレードコマンド（自動承認）                |
-| `CMD_SHUTDOWN`           | `String` | `"sudo shutdown -r now"`                                                       | 即時再起動コマンド                                          |
+| `CMD_REBOOT`             | `String` | `"sudo shutdown -r now"`                                                       | 即時再起動コマンド                                          |
+| `CMD_SHUTDOWN`           | `String` | `"sudo shutdown -h now"`                                                       | リモート停止コマンド                                        |
 | `CMD_WGET_PAPERMC`       | `String` | `"wget -O /home/mini/download/paper.jar --user-agent=\"%s\" %s"`               | PaperMCダウンロードコマンド。`%s` にUA文字列・URLを埋め込む |
 | `CMD_WGET_PL3XMAP`       | `String` | `"wget -O /home/mini/download/pl3xmap.jar --user-agent=\"%s\" %s"`             | Pl3xMapダウンロードコマンド。`%s` にUA文字列・URLを埋め込む |
 | `CMD_PAPERMC_HASH`       | `String` | `"sha256sum /home/mini/download/paper.jar"`                                    | PaperMC JARのSHA256ハッシュ取得コマンド                     |
@@ -76,18 +85,18 @@
 
 ### ログメッセージ系
 
-| 定数名                   | 型       | 値                                | 説明                         |
-|--------------------------|----------|-----------------------------------|------------------------------|
-| `LOG_LEVEL_SYSTEM`       | `String` | `"SYS"`                           | システムログ                 |
-| `LOG_LEVEL_APPLICATIONS` | `String` | `"APL"`                           | アプリログ                   |
-| `LOG_LEVEL_COMMAND`      | `String` | `"CMD"`                           | コマンドログ                 |
-| `LOG_LEVEL_EXCEPTION`    | `String` | `"ERR"`                           | 例外・異常メッセージ         |
-| `LOG_LEVEL_OUTPUT`       | `String` | `"OUT"`                           | 標準出力ログ                 |
-| `LOG_PARTS_DOL`          | `String` | `"$ "`                            | CMD本文接頭辞                |
-| `LOG_PARTS_LF`           | `String` | `"\n"`                            | LF改行                       |
-| `LOG_FORMAT`             | `String` | `"[%s %s %s]: %s" + LOG_PARTS_LF` | 日時・サーバIP・レベル・本文 |
-| `LOG_START_MESSAGE`      | `String` | `"BATCH MAINTENANCE START"`       | 開始通知                     |
-| `LOG_FINISH_MESSAGE`     | `String` | `"BATCH MAINTENANCE END"`         | 終了通知                     |
+| 定数名                   | 型       | 値                                | 説明                             |
+|--------------------------|----------|-----------------------------------|----------------------------------|
+| `LOG_LEVEL_SYSTEM`       | `String` | `"SYS"`                           | システムログ                     |
+| `LOG_LEVEL_APPLICATIONS` | `String` | `"APL"`                           | アプリログ                       |
+| `LOG_LEVEL_COMMAND`      | `String` | `"CMD"`                           | コマンドログ                     |
+| `LOG_LEVEL_EXCEPTION`    | `String` | `"ERR"`                           | 標準エラー・例外・異常メッセージ |
+| `LOG_LEVEL_OUTPUT`       | `String` | `"OUT"`                           | 標準出力ログ                     |
+| `LOG_PARTS_DOL`          | `String` | `"$ "`                            | CMD本文接頭辞                    |
+| `LOG_PARTS_LF`           | `String` | `"\n"`                            | LF改行                           |
+| `LOG_FORMAT`             | `String` | `"[%s %s %s]: %s" + LOG_PARTS_LF` | 日時・サーバIP・レベル・本文     |
+| `LOG_START_MESSAGE`      | `String` | `"BATCH MAINTENANCE START"`       | 開始通知                         |
+| `LOG_FINISH_MESSAGE`     | `String` | `"BATCH MAINTENANCE END"`         | 終了通知                         |
 
 ### URLフォーマット系
 
@@ -119,23 +128,25 @@
 
 ### その他
 
-| 定数名                         | 型       | 値                                            | 説明                                               |
-|--------------------------------|----------|-----------------------------------------------|----------------------------------------------------|
-| `OTHER_ARGS_MSG`               | `String` | `"The length of the arguments must be 6."`    | 引数不足時のUSAGEメッセージ                        |
-| `OTHER_PAPERMC_EXCEPTION`      | `String` | `"No official version was found."`            | 正式版未検出時の実行時例外メッセージ               |
-| `OTHER_TIME_ZONE`              | `String` | `"Asia/Tokyo"`                                | 日時文字列生成に使用するタイムゾーン               |
-| `OTHER_DATE_TIME_FMT`          | `String` | `"yyyyMMddHHmmss"`                            | 日時フォーマット文字列                             |
-| `OTHER_USER_AGENT`             | `String` | `"wakasaba_orchestrator/1.0"`                 | HTTPリクエストのUser-Agent文字列                   |
-| `OTHER_SERVER_INFO`            | `String` | `"{host: \"%s\", port: %d, user: \"%s\"}"`    | サーバ情報のログ出力フォーマット                   |
-| `OTHER_CHANNEL_EXEC_OPTION`    | `String` | `"exec"`                                      | JSch の `openChannel` に渡すチャンネル種別         |
-| `OTHER_SSH_CONFIG`             | `String` | `"StrictHostKeyChecking"`                     | SSH接続設定キー（known_hostsチェック）             |
-| `OTHER_SSH_CONFIG_VAL`         | `String` | `"no"`                                        | known_hostsチェックを無効化する設定値              |
-| `OTHER_IP_LOCALHOST`           | `String` | `"localhost"`                                 | 管理端末のログIP欄                                 |
-| `OTHER_NOT_ALIVE_MSG`          | `String` | `"Servers Not Active"`                        | 初期疎通不可で全体の保守を開始しない場合の警告ログ |
-| `OTHER_CONNECTION_CHECK`       | `String` | `Checking Connection`                         | 初期疎通確認対象の接続情報                         |
-| `OTHER_MOUNT_STATUS_EXCEPTION` | `String` | `The mount status is not normal.`             | マウント状態不一致の実行時例外                     |
-| `SERVER_REBOOT_WAIT_LIMIT`     | `int`    | `600`                                         | 各サーバの再起動後復帰待ち目安（秒）               |
-| `OTHER_REBOOT_EXCEPTION`       | `String` | `The server did not restart successfully: %s` | 復帰待ち超過の例外（接続情報を埋込）               |
+| 定数名                         | 型       | 値                                                                             | 説明                                               |
+|--------------------------------|----------|--------------------------------------------------------------------------------|----------------------------------------------------|
+| `OTHER_ARGS_MSG`               | `String` | `"The length of the arguments must be 2."`                                     | 引数個数不正時のUSAGEメッセージ                    |
+| `OTHER_MODE_NOTFOUND`          | `String` | `"The mode you specified could not be found: %s"`                              | 未知モードのERRメッセージ（%sは指定値）            |
+| `OTHER_PAPERMC_EXCEPTION`      | `String` | `"No official version was found."`                                             | 正式版未検出時の実行時例外メッセージ               |
+| `OTHER_TIME_ZONE`              | `String` | `"Asia/Tokyo"`                                                                 | 日時文字列生成に使用するタイムゾーン               |
+| `OTHER_DATE_TIME_FMT`          | `String` | `"yyyyMMddHHmmss"`                                                             | 日時フォーマット文字列                             |
+| `OTHER_USER_AGENT`             | `String` | `"wakasaba_orchestrator/1.0"`                                                  | HTTPリクエストのUser-Agent文字列                   |
+| `OTHER_SERVER_INFO`            | `String` | `"{host: \"%s\", port: %d, user: \"%s\"}"`                                     | サーバ情報のログ出力フォーマット                   |
+| `OTHER_CHANNEL_EXEC_OPTION`    | `String` | `"exec"`                                                                       | JSch の `openChannel` に渡すチャンネル種別         |
+| `OTHER_SSH_CONFIG`             | `String` | `"StrictHostKeyChecking"`                                                      | SSH接続設定キー（known_hostsチェック）             |
+| `OTHER_SSH_CONFIG_VAL`         | `String` | `"no"`                                                                         | known_hostsチェックを無効化する設定値              |
+| `OTHER_IP_LOCALHOST`           | `String` | `"localhost"`                                                                  | 管理端末のログIP欄                                 |
+| `OTHER_CMD_RET_ABNORMAL`       | `String` | `"The command terminated abnormally: host = %s: exit_code = %d: command = %s"` | 更新異常時の対象ホスト・終了コード・コマンド       |
+| `OTHER_NOT_ALIVE_MSG`          | `String` | `"Servers Not Active"`                                                         | 初期疎通不可で全体の保守を開始しない場合の警告ログ |
+| `OTHER_CONNECTION_CHECK`       | `String` | `Checking Connection`                                                          | 初期疎通確認対象の接続情報                         |
+| `OTHER_MOUNT_STATUS_EXCEPTION` | `String` | `The mount status is not normal.`                                              | マウント状態不一致の実行時例外                     |
+| `SERVER_REBOOT_WAIT_LIMIT`     | `int`    | `600`                                                                          | 各サーバの再起動後復帰待ち目安（秒）               |
+| `OTHER_REBOOT_EXCEPTION`       | `String` | `The server did not restart successfully: %s`                                  | 復帰待ち超過の例外（接続情報を埋込）               |
 
 ---
 

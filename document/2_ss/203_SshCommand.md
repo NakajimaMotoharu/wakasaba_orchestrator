@@ -24,7 +24,8 @@
 |----------------------------------|------------|------------------|--------------------------------------------------------------------------|
 | `update`                         | `void`     | `public static`  | `sudo apt update` を実行する                                             |
 | `upgrade`                        | `void`     | `public static`  | `sudo apt upgrade -y` を実行する                                         |
-| `shutdown`                       | `void`     | `public static`  | `sudo shutdown -r now` を実行する                                        |
+| `reboot`                         | `void`     | `public static`  | `sudo shutdown -r now` を実行する                                        |
+| `shutdown`                       | `void`     | `public static`  | `sudo shutdown -h now` を実行する                                        |
 | `wgetPaperMc`                    | `void`     | `public static`  | PaperMC・Pl3xMapをダウンロードし、管理端末へバージョンファイルを出力する |
 | `movePaperMc`                    | `void`     | `public static`  | ダウンロードしたPaperMC・Pl3xMapをSHA検証後に本番ディレクトリへ移動する  |
 | `startPaperMC`                   | `void`     | `public static`  | `sudo systemctl start papermc` を実行する                                |
@@ -50,7 +51,7 @@ public static void update(ConnectionInformation ci)
         throws JSchException, InterruptedException, IOException;
 ```
 
-`runCommand(ci, WksConstants.CMD_UPDATE)` を呼び出す単純なラッパー。
+`runCommand(ci, WksConstants.CMD_UPDATE, true)` を呼び出す単純なラッパー。
 
 ---
 
@@ -61,7 +62,19 @@ public static void upgrade(ConnectionInformation ci)
         throws JSchException, InterruptedException, IOException;
 ```
 
-`runCommand(ci, WksConstants.CMD_UPGRADE)` を呼び出す単純なラッパー。
+`runCommand(ci, WksConstants.CMD_UPGRADE, true)` を呼び出す単純なラッパー。
+
+---
+
+### `reboot(ConnectionInformation ci)`
+
+```java
+public static void reboot(ConnectionInformation ci)
+        throws JSchException, InterruptedException, IOException;
+```
+
+`runCommand(ci, WksConstants.CMD_REBOOT)` を呼び出す単純なラッパー。
+朝バッチでリモートの即時再起動（`sudo shutdown -r now`）を指示する。
 
 ---
 
@@ -73,7 +86,7 @@ public static void shutdown(ConnectionInformation ci)
 ```
 
 `runCommand(ci, WksConstants.CMD_SHUTDOWN)` を呼び出す単純なラッパー。  
-対象サーバは即時再起動する（`sudo shutdown -r now`）。
+停止モードでリモートの停止（`sudo shutdown -h now`）を指示する。再起動・停止とも終了コードの確認は無効。終了コード未取得を理由に異常終了せず、実際の電源断完了も判定しない。
 
 ---
 
@@ -150,33 +163,34 @@ public static void movePaperMc(ConnectionInformation ci)
 3. Curl.exec → sha512Json → expectedSHA512（Pl3xMapのSHA512期待値、バージョン不一致時null）
 
 [PaperMC検証・配置]
+（以下の各executeでは、標準出力・標準エラーを実行中に行単位で登録）
 4. waitForBecomeActive(ci)
-5. SshExec(ci, CMD_PAPERMC_HASH).execute() → ret（sha256sum出力）
-6. CMDを実行前、OUT配列を実行後にAplLogへ追加
+5. 実行コマンドをCMDに1回登録
+6. SshExec(ci, CMD_PAPERMC_HASH).execute() → ret（sha256sum出力）
 7. ret[0].substring(0, 64) == expectedSHA256 ?
    Yes:
      8.  waitForBecomeActive(ci)
-     9.  SshExec(ci, CMD_PAPERMC_RM).execute()  → 本番JARを削除
-     10. CMDは実行前、OUTは実行後にAplLogへ追加
+     9. 実行コマンドをCMDに1回登録
+     10. SshExec(ci, CMD_PAPERMC_RM).execute()  → 本番JARを削除
      11. waitForBecomeActive(ci)
-     12. SshExec(ci, CMD_PAPERMC_MV).execute()  → DLファイルを本番へ移動
-     13. CMDは実行前、OUTは実行後にAplLogへ追加
+     12. 実行コマンドをCMDに1回登録
+     13. SshExec(ci, CMD_PAPERMC_MV).execute()  → DLファイルを本番へ移動
    No: スキップ（ハッシュ不一致のためファイルは移動しない）
 
 [Pl3xMap旧ファイル削除（常に実行）]
 14. waitForBecomeActive(ci)
-15. SshExec(ci, CMD_PL3XMAP_RM).execute()  → 本番プラグインJARを削除
-16. CMDは実行前、OUTは実行後にAplLogへ追加
+15. 実行コマンドをCMDに1回登録
+16. SshExec(ci, CMD_PL3XMAP_RM).execute()  → 本番プラグインJARを削除
 
 [Pl3xMap検証・配置（expectedSHA512 != null の場合のみ）]
 17. waitForBecomeActive(ci)
-18. SshExec(ci, CMD_PL3XMAP_HASH).execute() → ret（sha512sum出力）
-19. CMDは実行前、OUTは実行後にAplLogへ追加
+18. 実行コマンドをCMDに1回登録
+19. SshExec(ci, CMD_PL3XMAP_HASH).execute() → ret（sha512sum出力）
 20. ret[0].substring(0, 128) == expectedSHA512 ?
     Yes:
       21. waitForBecomeActive(ci)
-      22. SshExec(ci, CMD_PL3XMAP_MV).execute() → DLファイルを本番へ移動
-      23. CMDは実行前、OUTは実行後にAplLogへ追加
+      22. 実行コマンドをCMDに1回登録
+      23. SshExec(ci, CMD_PL3XMAP_MV).execute() → DLファイルを本番へ移動
     No: スキップ
 ```
 
@@ -252,22 +266,25 @@ public static void backupPaperMC(ConnectionInformation ci)
 ```java
 private static String[] runCommand(ConnectionInformation ci, String cmd)
         throws JSchException, InterruptedException, IOException;
+
+private static String[] runCommand(ConnectionInformation ci, String cmd, boolean checkExitCode)
+        throws JSchException, InterruptedException, IOException;
 ```
 
-コマンド実行の共通処理。`update`・`upgrade`・`shutdown`・`startPaperMC`・`stopPaperMC`・`startSchubert`・
+コマンド実行の共通処理。`update`・`upgrade`・`reboot`・`shutdown`・`startPaperMC`・`stopPaperMC`・`startSchubert`・
 `stopSchubert`・`backupPaperMC`・`wgetPaperMc`・`mount`・`umount`
 から呼ばれる（
 `movePaperMc` は内部で直接 `SshExec` を操作するため、このメソッドを経由しない）。
 
+更新時だけ3引数版にtrueを渡して終了コードを確認する。2引数版はfalseに委譲し、findmnt等の判定は従来どおり標準出力を使用する。
+
 #### 処理フロー
 
 ```
-1. waitForBecomeActive(ci)
-2. SshExec(ci, cmd)を生成
-3. AplLog.outCommandLog(ci.host(), cmd)でCMDを追加
-4. execute() → ret（終了後の標準出力配列）
-5. AplLog.outOutputLog(ci.host(), ret)でOUTを追加
-6. retを返す
+1. 2引数版ならcheckExitCode=falseで3引数版へ委譲する
+2. waitForBecomeActive(ci)後、SshExec(ci, cmd, checkExitCode)を生成する
+3. AplLog.outCommandLog(ci.host(), cmd)でCMDを1回登録する
+4. execute()の標準出力配列をそのまま返す。呼び出し側でOUTを再登録しない
 ```
 
 ---
@@ -372,9 +389,3 @@ NAS自身を除外する責務は `WksWorkFlow` にあり、ここでは指定�
   **常に実行**
   される。これにより、バージョン不一致時でも旧ファイルは削除される。
 - `wgetPaperMc` と `movePaperMc` の両方でAPIを呼び出してバージョン情報を取得しており、処理の間にAPIレスポンスが変わるケースへの考慮はない（実用上ほぼ問題なし）。
-
-## 備考（将来対応）
-
-- 将来対応1（ローカル大量出力時の停止リスク）：BashExecは終了待ちの後に標準出力を読み取るため、パイプが満杯になると子プロセスとJava側が相互待ちになる可能性がある。現在の運用では許容し、今回の変更では未解消とする。
-- 将来対応2（SSH標準出力の逐次ログ化）：SshExecは標準出力を配列に蓄積し、コマンド終了後にSshCommandからAplLogへ渡す。実行中の進捗は記録しない現行仕様を許容し、将来対応1とあわせて見直す。
-- 上記2件は解消済みではなく、明示的に保留した事項である。

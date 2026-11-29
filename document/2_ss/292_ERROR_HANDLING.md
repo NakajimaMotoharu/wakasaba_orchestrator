@@ -25,32 +25,37 @@
 | 例外クラス                               | 主な発生箇所                          | 原因                                                                                                         |
 |------------------------------------------|---------------------------------------|--------------------------------------------------------------------------------------------------------------|
 | `FileNotFoundException`（`IOException`） | `SshCommand.wgetPaperMc`              | 管理端末上のPaperMCバージョンファイルのオープン失敗                                                          |
+| `IOException`                            | `Main.getServersData`                 | 接続先一覧ファイルの読み込み失敗                                                                             |
 | `IOException`                            | `ConnectionInformation.getCiFromFile` | 接続情報ファイルの読み込み失敗                                                                               |
 | `IOException`                            | `SshExec.execute`                     | SSH標準出力の読み取り失敗                                                                                    |
+| `IOException`                            | `ErrLog.exceptionDetection`           | 標準エラーの読み取り・ログ初期化で保持した例外を実行側へ再送出                                               |
 | `IOException`                            | `BashExec.runCommand`                 | ローカルプロセスの起動・出力読み取り失敗                                                                     |
 | `IOException`                            | `Curl.exec`                           | HTTPリクエストのネットワーク障害                                                                             |
 | `FileNotFoundException`（`IOException`） | `AplLog.getInstance`                  | ログ初回オープン失敗                                                                                         |
 | `InterruptedException`                   | `Main`のAplLog.join                   | 出力終了待ち中の割り込み                                                                                     |
-| `InterruptedException`                   | `SshExec.execute`                     | SSH待機中の割り込み                                                                                          |
+| `InterruptedException`                   | `SshExec.execute`                     | SSH待機またはErrLog.join中の割り込み                                                                         |
 | `InterruptedException`                   | `SshCommand.waitForBecomeActive`      | ポーリングスリープ中の割り込み                                                                               |
-| `InterruptedException`                   | `BashExec.runCommand`                 | `process.waitFor()` 中の割り込み                                                                             |
+| `InterruptedException`                   | `BashExec.runCommand`                 | プロセスまたはErrLogの終了待ち中の割り込み                                                                   |
 | `InterruptedException`                   | `Curl.exec`                           | HTTPリクエスト待機中の割り込み                                                                               |
 | `JSchException`                          | `SshExec.isAlive`                     | SSHセッション生成エラー。`session.connect(60000)` が投げるすべての `JSchException` を吸収して `false` を返す |
 | `JSchException`                          | `SshExec.execute`                     | SSH接続・チャンネル接続失敗                                                                                  |
 
 ### 非検査例外（Unchecked Exception）
 
-| 例外クラス                  | 主な発生箇所                          | 原因                                                  |
-|-----------------------------|---------------------------------------|-------------------------------------------------------|
-| `RuntimeException`          | `PaperUrlGen.getPaperMcVersion`       | 全系列に正式版が見つからない（空の一覧を含む）        |
-| `RuntimeException`          | `UpdateThread.exceptionDetection`     | 子スレッドが保持したその他Exceptionを原因付きで再送出 |
-| `RuntimeException`          | `SshCommand.mount` / `umount`         | マウント有無が期待状態と不一致                        |
-| `RuntimeException`          | `SshCommand.waitForBecomeActive`      | 失敗したSSH接続試行後、指定秒数の経過を検出           |
-| `NumberFormatException`     | `BashExec.getNowTime`                 | UNIX時刻の先頭行をlongに変換できない                  |
-| `NumberFormatException`     | `ConnectionInformation.getCiFromFile` | 接続情報ファイルの2行目が整数値でない                 |
-| `IndexOutOfBoundsException` | `ConnectionInformation.getCiFromFile` | 接続情報ファイルが4行未満                             |
-| `JacksonException` (非検査) | `PaperUrlGen` 全メソッド              | JSONパース失敗（APIレスポンス形式の変更等）           |
-| `NullPointerException`      | `PaperUrlGen` 全メソッド              | JSONのキーが存在しない場合                            |
+| 例外クラス                  | 主な発生箇所                              | 原因                                                  |
+|-----------------------------|-------------------------------------------|-------------------------------------------------------|
+| `RuntimeException`          | `PaperUrlGen.getPaperMcVersion`           | 全系列に正式版が見つからない（空の一覧を含む）        |
+| `RuntimeException`          | `UpdateThread.exceptionDetection`         | 子スレッドが保持したその他Exceptionを原因付きで再送出 |
+| `RuntimeException`          | `SshExec.execute` / `BashExec.runCommand` | 監視対象の更新コマンドが0以外で終了（SSHの-1を含む）  |
+| `RuntimeException`          | `ErrLog.exceptionDetection`               | 読み取りスレッド内のその他Exceptionを原因付きで再送出 |
+| `RuntimeException`          | `SshCommand.mount` / `umount`             | マウント有無が期待状態と不一致                        |
+| `RuntimeException`          | `SshCommand.waitForBecomeActive`          | 失敗したSSH接続試行後、指定秒数の経過を検出           |
+| `NumberFormatException`     | `BashExec.getNowTime`                     | UNIX時刻の先頭行をlongに変換できない                  |
+| `NumberFormatException`     | `ConnectionInformation.getCiFromFile`     | 接続情報ファイルの2行目が整数値でない                 |
+| `IndexOutOfBoundsException` | `Main.getServersData`                     | 一覧が6行未満。7行目以降は未使用で例外にしない        |
+| `IndexOutOfBoundsException` | `ConnectionInformation.getCiFromFile`     | 接続情報ファイルが4行未満                             |
+| `JacksonException` (非検査) | `PaperUrlGen` 全メソッド                  | JSONパース失敗（APIレスポンス形式の変更等）           |
+| `NullPointerException`      | `PaperUrlGen` 全メソッド                  | JSONのキーが存在しない場合                            |
 
 ---
 
@@ -67,7 +72,7 @@
 
 ## 並列更新の例外伝播（No.310）
 
-子スレッドは例外を保持して終了し、親は全join後に引数順で検出する。
+子スレッドは例外を保持して終了し、親は全join後に一覧順で検出する。
 JSchException・IOException・InterruptedExceptionは同じ例外を再送出し、その他ExceptionはRuntimeException(cause)とする。
 開始済みのほかの更新をキャンセルせず、例外の集約も行わない。親のjoin割り込み時も子のキャンセルは追加しない。
 
@@ -102,27 +107,29 @@ public class SshExec {
 }
 ```
 
-これにより `shutdown` 後の再起動待ちがポーリングで実現される。  
+これにより、`daily` の再起動指示後と `start` の電源投入後にSSH復帰を待てる。`stop` は停止指示後の復帰を待たない。
 なお、`getSessionInstance()` 内での `JSchException`（秘密鍵読込失敗等）は吸収されず上位に伝播する。
 
 ---
 
 ## ログ未出力・不完全出力のケース
 
-| 状況                 | 結果                                                            |
-|----------------------|-----------------------------------------------------------------|
-| 引数が6つでない      | USAGEのみ。AplLogとファイルは作成しない                         |
-| 初回ログオープン失敗 | 開始ログ前にIOException。ワークフローを開始しない               |
-| 業務例外             | それまでのログと例外各行ERR、SYS終了を記録して終了              |
-| 終了通知後の追加     | 受付せず破棄する。全発行処理完了後に通知する運用前提            |
-| SSH実行途中の例外    | execute未完了の標準出力配列はAplLogへ渡されず、未記録となり得る |
+| 状況                     | 結果                                                                                      |
+|--------------------------|-------------------------------------------------------------------------------------------|
+| 引数が2つでない          | USAGEのみ。AplLogとファイルは作成しない                                                   |
+| 一覧が読めない・6行未満  | 開始ログ後にlocalhostのERRとSYS終了を記録。モード判定前に中止                             |
+| 一覧読込成功・未知モード | `OTHER_MODE_NOTFOUND` 付き例外をERRに直接記録。個別ファイルは開かず、サーバ操作も行わない |
+| 初回ログオープン失敗     | 開始ログ前にIOException。ワークフローを開始しない                                         |
+| 業務例外                 | それまでのログと例外各行ERR、SYS終了を記録して終了                                        |
+| 終了通知後の追加         | 受付せず破棄する。全発行処理完了後に通知する運用前提                                      |
+| コマンド実行途中の異常   | 既に登録したOUT・ERRは残る。未読の行やログ受付終了後の行まで記録される保証はない          |
 
 ---
 
-## 備考（将来対応）
+## 更新異常時の運用
 
-- 将来対応1（ローカル大量出力時の停止リスク）：BashExecは終了待ちの後に標準出力を読み取るため、パイプが満杯になると子プロセスとJava側が相互待ちになる可能性がある。現在の運用では許容し、今回の変更では未解消とする。
-- 将来対応2（SSH標準出力の逐次ログ化）：SshExecは標準出力を配列に蓄積し、コマンド終了後にSshCommandからAplLogへ渡す。実行中の進捗は記録しない現行仕様を許容し、将来対応1とあわせて見直す。
-- 上記2件は解消済みではなく、明示的に保留した事項である。
-
-APIレスポンス変更時の診断やHTTPステータス検証は従来どおり今後の改善候補とする。
+- 対象はリモート・管理端末の `sudo apt update` と `sudo apt upgrade -y`
+  。終了コード0のみ正常とし、非ゼロ（SSHでコードを取得できない場合の-1を含む）は対象ホスト・終了コード・コマンド付き例外とする。接続や読み取り自体の失敗では、終了コードを得られないこともある。
+- 標準エラーの行は対象ホストのERRであり、それだけで更新失敗とはしない。Mainが受け取った例外はlocalhostのERRとなる。SYS終了ログも成功の証明ではない。
+- 更新異常は低頻度と想定し、発生時はインシデントとして後続工程を中止する。リモート更新失敗なら全更新スレッドの終了確認後、再起動工程に進まない。管理端末の更新失敗なら管理端末の遅延再起動を起動しない。
+- バッチから開始済みのaptを明示的に停止しない。ただしJavaの異常やSSH切断後の完走は保証せず、結果として更新が中断されることは許容する。自動再試行・自動復旧は行わず、ERRログを基に対象ホストの更新状況を確認し、個別に復旧する。
