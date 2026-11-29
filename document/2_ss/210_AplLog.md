@@ -2,14 +2,14 @@
 
 ## 基本情報
 
-| 項目             | 内容                                                           |
-|------------------|----------------------------------------------------------------|
-| 完全修飾クラス名 | `com.wks.util.AplLog`                                          |
-| ファイル名       | `AplLog.java`                                                  |
-| 種別             | class（public）、Threadを継承                                  |
-| 責務             | ログの受付・整形・例外変換・単一スレッドによるファイル随時出力 |
-| 依存クラス       | `WksConstants`                                                 |
-| 利用元           | `Main`、`SshCommand`、`BashExec`、`WksWorkFlow`                |
+| 項目             | 内容                                                                 |
+|------------------|----------------------------------------------------------------------|
+| 完全修飾クラス名 | `com.wks.util.AplLog`                                                |
+| ファイル名       | `AplLog.java`                                                        |
+| 種別             | class（public）、Threadを継承                                        |
+| 責務             | ログの受付・整形・例外変換・単一スレッドによるファイル随時出力       |
+| 依存クラス       | `WksConstants`                                                       |
+| 利用元           | `Main`、`WksWorkFlow`、`SshCommand`、`SshExec`、`BashExec`、`ErrLog` |
 
 ---
 
@@ -36,7 +36,7 @@
 | `outCommandLog(String ip, String log)`                   | `void`   | `public`                     | CMD、本文に `$ ` を付加                     |
 | `outOutputLog(String ip, String log)`                    | `void`   | `public`                     | OUT                                         |
 | `outOutputLog(String ip, String[] logs)`                 | `void`   | `public`                     | 配列各要素をOUTとして追加                   |
-| `outExceptionLog(String ip, String log)`                 | `void`   | `public`                     | ERR                                         |
+| `outExceptionLog(String ip, String log)`                 | `void`   | `public`                     | 標準エラーなどの文字列1行をERRとして追加    |
 | `outExceptionLog(String ip, Exception exception)`        | `void`   | `public`                     | 例外全体を行単位のERRへ変換                 |
 | `endOfLogOutput()`                                       | `void`   | `public`                     | continuationFlagをfalseへ変更               |
 | `addLog(String ip, String logLevel, String logContents)` | `void`   | `private`                    | 受付可否判定・日時取得・整形・追加          |
@@ -63,8 +63,9 @@
 [20261116120000 localhost SYS]: BATCH MAINTENANCE START
 [20261116120001 192.168.1.10 CMD]: $ sudo apt update
 [20261116120005 192.168.1.10 OUT]: Hit:1 ...
-[20261116120006 localhost ERR]: java.lang.RuntimeException: update failed
-[20261116120006 localhost ERR]: Caused by: java.io.IOException: read failed
+[20261116120005 192.168.1.10 ERR]: W: ...
+...（スタックトレース抜粋）
+[20261116120006 localhost ERR]: Caused by: java.lang.RuntimeException: The command terminated abnormally: host = 192.168.1.10: exit_code = 100: command = sudo apt update
 [20261116120007 localhost SYS]: BATCH MAINTENANCE END
 ```
 
@@ -78,7 +79,7 @@
 3. MainがlocalhostのSYS開始ログを追加
 4. ワークフロー実行。各部品が接続先とレベルを指定して追加
 5. Mainがワークフロー例外を捕捉した場合は例外全体をERRとして追加
-6. 全ログ発行処理の完了後、MainがlocalhostのSYS終了ログを追加
+6. ワークフローの復帰または例外捕捉後、MainがlocalhostのSYS終了ログを追加
 7. endOfLogOutput(): 受付終了を通知（この呼び出しだけでは完了待ちしない）
 8. AplLogは受付済みログを排出し、PrintStreamをcloseして終了
 9. Mainはjoin()で出力スレッドの終了を待って復帰
@@ -161,16 +162,11 @@ PrintStreamの書き込み・クローズ時のエラーフラグ検査は行わ
 ## 設計上の注意点
 
 - ログの所有者はAplLogのみとし、各部品はgetInstance経由で追加する。Mainの公開ログリスト・終了時一括出力APIは使用しない。
+- SshExec・BashExecは標準出力を1行ずつOUTに渡す。[ErrLog](211_ErrLog.md)は標準エラーを文字列のままERRに渡す。コマンド終了後の配列を重ねて登録しない。
 - 並列更新中も同一インスタンスへ追加する。各行に接続先を付けるが、複数行を一括排他しないためサーバ間のログは混在する。
-- 受付済みログの随時書き出しであり、すべてのコマンド出力の逐次取得や厳密な即時性を保証するものではない。
+- 記録対象のコマンドはOUT・ERRを行単位で受け付ける。改行またはEOFまで確定しない行、AplLogの非同期書き込みには遅延があり、両ストリーム間の順序は保証しない。
 - 正常な終了順序は全ログ発行処理の完了→最終ログ追加→endOfLogOutput→join。終了通知後の追加は受け付けない。
 - ログディレクトリの存在、作成・上書き権限と十分な容量を前提とする。親ディレクトリの作成とPrintStreamの書き込みエラーフラグ検査は行わない。
 - 1回のバッチ実行で1インスタンスを使用し、終了後の再利用・再起動は行わない。
 
 ---
-
-## 備考（将来対応）
-
-- 将来対応1（ローカル大量出力時の停止リスク）：BashExecは終了待ちの後に標準出力を読み取るため、パイプが満杯になると子プロセスとJava側が相互待ちになる可能性がある。現在の運用では許容し、今回の変更では未解消とする。
-- 将来対応2（SSH標準出力の逐次ログ化）：SshExecは標準出力を配列に蓄積し、コマンド終了後にSshCommandからAplLogへ渡す。実行中の進捗は記録しない現行仕様を許容し、将来対応1とあわせて見直す。
-- 上記2件は解消済みではなく、明示的に保留した事項である。

@@ -44,6 +44,7 @@ com.wks
 │   └── PaperUrlGen.java            # PaperMC / Pl3xMap API レスポンスJSON解析
 ├── util
 │   ├── AplLog.java               # 単一インスタンス・ログ受付・非同期ファイル出力
+│   ├── ErrLog.java               # 標準エラーを並行して読み、行ごとにERRを登録
 │   ├── ConnectionInformation.java  # サーバ接続情報の保持・ファイル読込み（record）
 │   ├── SshExec.java                # JSch を用いた SSH セッション管理・コマンド実行
 │   ├── BashExec.java               # ProcessBuilder を用いたローカル Bash コマンド実行
@@ -61,6 +62,7 @@ com.wks
 | `Main`                   | `com.wks.main`     | class                                | エントリポイント。引数検証・ワークフロー起動・ログ終了待ち      |
 | `WksWorkFlow`            | `com.wks.workflow` | class                                | 6台のリモートサーバ＋自サーバへの処理シーケンスを順次実行       |
 | [AplLog](110_APL_LOG.md) | `com.wks.util`     | class（Thread継承）                  | ログ受付・例外整形・随時ファイル出力                            |
+| [ErrLog](111_ERR_LOG.md) | `com.wks.util`     | class（Thread継承）                  | SSH・ローカルの標準エラーを行単位でAplLogへ登録                 |
 | `UpdateThread`           | `com.wks.workflow` | class（package-private、Thread継承） | WksWorkFlow.java内。サーバ1台のupdate・upgradeと例外保持        |
 | `SshCommand`             | `com.wks.cmd`      | class                                | SSH経由コマンド実行の業務ロジックラッパー。サーバ応答待機を含む |
 | `PaperUrlGen`            | `com.wks.papermc`  | class                                | PaperMC API・Modrinth API のJSONレスポンス解析                  |
@@ -83,8 +85,8 @@ Main
     ├── UpdateThread → SshCommand
     ├── SshCommand
     │   ├── AplLog
-    │   ├── SshExec → ConnectionInformation / WksConstants
-    │   ├── BashExec → AplLog / WksConstants
+    │   ├── SshExec → ConnectionInformation / WksConstants / AplLog / ErrLog
+    │   ├── BashExec → AplLog / WksConstants / ErrLog
     │   ├── Curl
     │   └── PaperUrlGen → WksConstants
     ├── BashExec
@@ -165,6 +167,7 @@ Mainで6引数を検証し、開始ログを記録して次のワークフロー
 - `JSchException`・`IOException`・`InterruptedException` は同じ例外を再送出し、その他の `Exception` は原因を保持した
   `RuntimeException` で再送出する。
 - 親スレッドで例外を再送出した場合は、再起動以降を実行せず、従来どおりMainでログ出力して手動復旧する。
+- update・upgradeは各ホストで終了コード0のみ正常とする。updateが失敗したホストではupgradeを実行しない。管理端末の更新で異常となった場合は管理端末の遅延再起動を起動しない。
 - 更新失敗時もほかの開始済みタスクはキャンセルせず、終了を待つ。複数の失敗は集約せず、引数順で最初に検出した例外を再送出する。
 
 - 各クラスの業務メソッドは検査例外を `throws` で `Main.main` まで委譲する。個別の回復処理は行わない。
@@ -204,7 +207,7 @@ Mainで6引数を検証し、開始ログを記録して次のワークフロー
 
 - ログの所有者はAplLogのみとし、各部品はgetInstance経由で追加する。Mainの公開ログリスト・終了時一括出力APIは使用しない。
 - 並列更新中も同一インスタンスへ追加する。各行に接続先を付けるが、複数行を一括排他しないためサーバ間のログは混在する。
-- 受付済みログの随時書き出しであり、すべてのコマンド出力の逐次取得や厳密な即時性を保証するものではない。
+- 記録対象のコマンドはOUT・ERRを行単位で受け付ける。改行またはEOFまで確定しない行、AplLogの非同期書き込みには遅延があり、両ストリーム間の順序は保証しない。
 - 正常な終了順序は全ログ発行処理の完了→最終ログ追加→endOfLogOutput→join。終了通知後の追加は受け付けない。
 - ログディレクトリの存在、作成・上書き権限と十分な容量を前提とする。親ディレクトリの作成とPrintStreamの書き込みエラーフラグ検査は行わない。
 
@@ -216,7 +219,7 @@ Mainで6引数を検証し、開始ログを記録して次のワークフロー
 3. MainがlocalhostのSYS開始ログを追加
 4. ワークフロー実行。各部品が接続先とレベルを指定して追加
 5. Mainがワークフロー例外を捕捉した場合は例外全体をERRとして追加
-6. 全ログ発行処理の完了後、MainがlocalhostのSYS終了ログを追加
+6. ワークフローの復帰または例外捕捉後、MainがlocalhostのSYS終了ログを追加
 7. endOfLogOutput(): 受付終了を通知（この呼び出しだけでは完了待ちしない）
 8. AplLogは受付済みログを排出し、PrintStreamをcloseして終了
 9. Mainはjoin()で出力スレッドの終了を待って復帰
@@ -270,9 +273,3 @@ PaperMCはAPI応答順に系列・候補を探索し、ハイフン（`-`
 - Java `ProcessBuilder` を使用して `sh -c <コマンド>` の形式で実行する。
 - `update` / `upgrade` / `waitOneMin` / `getNowTime` はプロセス終了を `waitFor()` で同期待機する。
 - `shutdown` のみバックグラウンド実行（`waitFor()` 呼出しなし）とし、60秒遅延後に再起動する。
-
-## 備考（将来対応）
-
-- 将来対応1（ローカル大量出力時の停止リスク）：BashExecは終了待ちの後に標準出力を読み取るため、パイプが満杯になると子プロセスとJava側が相互待ちになる可能性がある。現在の運用では許容し、今回の変更では未解消とする。
-- 将来対応2（SSH標準出力の逐次ログ化）：SshExecは標準出力を配列に蓄積し、コマンド終了後にSshCommandからAplLogへ渡す。実行中の進捗は記録しない現行仕様を許容し、将来対応1とあわせて見直す。
-- 上記2件は解消済みではなく、明示的に保留した事項である。

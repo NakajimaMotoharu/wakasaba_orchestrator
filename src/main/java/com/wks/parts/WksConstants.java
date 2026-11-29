@@ -362,4 +362,8 @@ public class WksConstants {
      * ローカルホストIPの出力
      */
     public static final String OTHER_IP_LOCALHOST = "localhost";
+    /**
+     * コマンドが異常終了した際の例外内容
+     */
+    public static final String OTHER_CMD_RET_ABNORMAL = "The command terminated abnormally: host = %s: exit_code = %d: command = %s";
 }

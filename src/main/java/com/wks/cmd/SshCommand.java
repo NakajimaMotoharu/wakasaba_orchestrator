@@ -22,7 +22,7 @@ public class SshCommand {
      */
     public static void update(ConnectionInformation ci) throws JSchException, InterruptedException, IOException {
         // updateコマンドの実行
-        runCommand(ci, WksConstants.CMD_UPDATE);
+        runCommand(ci, WksConstants.CMD_UPDATE, true);
     }
 
     /**
@@ -35,7 +35,7 @@ public class SshCommand {
      */
     public static void upgrade(ConnectionInformation ci) throws JSchException, InterruptedException, IOException {
         // upgradeコマンドの実行
-        runCommand(ci, WksConstants.CMD_UPGRADE);
+        runCommand(ci, WksConstants.CMD_UPGRADE, true);
     }
 
     /**
@@ -142,9 +142,6 @@ public class SshCommand {
         // コマンド実行
         String[] ret = sshExec.execute();
 
-        // 返り値をログに追加
-        AplLog.getInstance().outOutputLog(ci.host(), ret);
-
         // SHA256検証(正常ファイルならファイル移動実行)
         if (ret[0].substring(0, 64).equals(expectedSHA256)) {
             // Active待機
@@ -159,10 +156,7 @@ public class SshCommand {
             AplLog.getInstance().outCommandLog(ci.host(), cmd);
 
             // コマンド実行
-            ret = sshExec.execute();
-
-            // 返り値をログに追加
-            AplLog.getInstance().outOutputLog(ci.host(), ret);
+            sshExec.execute();
 
             // Active待機
             waitForBecomeActive(ci);
@@ -176,10 +170,7 @@ public class SshCommand {
             AplLog.getInstance().outCommandLog(ci.host(), cmd);
 
             // コマンド実行
-            ret = sshExec.execute();
-
-            // 返り値をログに追加
-            AplLog.getInstance().outOutputLog(ci.host(), ret);
+            sshExec.execute();
         }
 
         // Active待機
@@ -194,10 +185,7 @@ public class SshCommand {
         AplLog.getInstance().outCommandLog(ci.host(), cmd);
 
         // コマンド実行
-        ret = sshExec.execute();
-
-        // 返り値をログに追加
-        AplLog.getInstance().outOutputLog(ci.host(), ret);
+        sshExec.execute();
 
         // Pl3xMapの最新バージョンが一致時実行
         if (expectedSHA512 != null) {
@@ -215,9 +203,6 @@ public class SshCommand {
             // コマンド実行
             ret = sshExec.execute();
 
-            // 返り値をログに追加
-            AplLog.getInstance().outOutputLog(ci.host(), ret);
-
             // SHA512検証(正常ファイルならファイル移動実行)
             if (ret[0].substring(0, 128).equals(expectedSHA512)) {
                 // Active待機
@@ -232,10 +217,7 @@ public class SshCommand {
                 AplLog.getInstance().outCommandLog(ci.host(), cmd);
 
                 // コマンド実行
-                ret = sshExec.execute();
-
-                // 返り値をログに追加
-                AplLog.getInstance().outOutputLog(ci.host(), ret);
+                sshExec.execute();
             }
         }
 
@@ -309,6 +291,31 @@ public class SshCommand {
     /**
      * 任意のコマンド実行
      *
+     * @param ci            サーバ情報
+     * @param cmd           実行コマンド
+     * @param checkExitCode 返り値監視フラグ
+     * @return 応答
+     * @throws JSchException        SSHコマンド実行に失敗
+     * @throws InterruptedException SSHコマンド実行に失敗
+     * @throws IOException          SSHコマンド標準出力取得に失敗
+     */
+    private static String[] runCommand(ConnectionInformation ci, String cmd, boolean checkExitCode) throws JSchException, InterruptedException, IOException {
+        // Active待機
+        waitForBecomeActive(ci);
+
+        // コマンド記述
+        SshExec sshExec = new SshExec(ci, cmd, checkExitCode);
+
+        // 実行コマンドをlogに出力
+        AplLog.getInstance().outCommandLog(ci.host(), cmd);
+
+        // コマンド実行し、返り値を返却
+        return sshExec.execute();
+    }
+
+    /**
+     * 任意のコマンド実行
+     *
      * @param ci  サーバ情報
      * @param cmd 実行コマンド
      * @return 応答
@@ -317,23 +324,7 @@ public class SshCommand {
      * @throws IOException          SSHコマンド標準出力取得に失敗
      */
     private static String[] runCommand(ConnectionInformation ci, String cmd) throws JSchException, InterruptedException, IOException {
-        // Active待機
-        waitForBecomeActive(ci);
-
-        // コマンド記述
-        SshExec sshExec = new SshExec(ci, cmd);
-
-        // 実行コマンドをlogに出力
-        AplLog.getInstance().outCommandLog(ci.host(), cmd);
-
-        // コマンド実行
-        String[] ret = sshExec.execute();
-
-        // 返り値をログに追加
-        AplLog.getInstance().outOutputLog(ci.host(), ret);
-
-        // 返り値を返却
-        return ret;
+        return runCommand(ci, cmd, false);
     }
 
     /**

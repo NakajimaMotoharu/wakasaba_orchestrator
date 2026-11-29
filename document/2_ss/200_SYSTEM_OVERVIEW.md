@@ -47,6 +47,7 @@ com.wks
 │   └── PaperUrlGen.java           # PaperMC/Pl3xMap APIパーサ
 ├── util
 │   ├── AplLog.java               # 単一インスタンス・ログ受付・非同期ファイル出力
+│   ├── ErrLog.java               # 標準エラーを並行して読み、行ごとにERRを登録
 │   ├── ConnectionInformation.java # サーバ接続情報Record
 │   ├── SshExec.java               # JSch SSH実行エンジン
 │   ├── BashExec.java              # ローカルBashコマンド実行
@@ -64,6 +65,7 @@ com.wks
 | [Main](./201_Main)                                   | `com.wks.main`     | class                                | エントリポイント。引数検証・ログ管理・ログファイル出力   |
 | [WksWorkFlow](./202_WksWorkFlow)                     | `com.wks.workflow` | class                                | 6台のリモートサーバ＋自サーバへの処理シーケンス定義      |
 | [AplLog](210_AplLog.md)                              | `com.wks.util`     | class（Thread継承）                  | ログ受付・例外整形・随時ファイル出力                     |
+| [ErrLog](211_ErrLog.md)                              | `com.wks.util`     | class（Thread継承）                  | SSH・ローカルの標準エラーを行単位でAplLogへ登録          |
 | `UpdateThread`                                       | `com.wks.workflow` | class（package-private、Thread継承） | WksWorkFlow.java内。サーバ1台のupdate・upgradeと例外保持 |
 | [SshCommand](./203_SshCommand)                       | `com.wks.cmd`      | class                                | SSH経由コマンド実行の業務ロジックラッパー                |
 | [PaperUrlGen](./204_PaperUrlGen)                     | `com.wks.papermc`  | class                                | PaperMC・Pl3xMap APIレスポンスJSONパーサ                 |
@@ -157,7 +159,7 @@ Mainで6引数を検証し、開始ログを記録して次のワークフロー
 
 - ログの所有者はAplLogのみとし、各部品はgetInstance経由で追加する。Mainの公開ログリスト・終了時一括出力APIは使用しない。
 - 並列更新中も同一インスタンスへ追加する。各行に接続先を付けるが、複数行を一括排他しないためサーバ間のログは混在する。
-- 受付済みログの随時書き出しであり、すべてのコマンド出力の逐次取得や厳密な即時性を保証するものではない。
+- 記録対象のコマンドはOUT・ERRを行単位で受け付ける。改行またはEOFまで確定しない行、AplLogの非同期書き込みには遅延があり、両ストリーム間の順序は保証しない。
 - 正常な終了順序は全ログ発行処理の完了→最終ログ追加→endOfLogOutput→join。終了通知後の追加は受け付けない。
 - ログディレクトリの存在、作成・上書き権限と十分な容量を前提とする。親ディレクトリの作成とPrintStreamの書き込みエラーフラグ検査は行わない。
 
@@ -186,6 +188,7 @@ Pl3xMapをバージョン不一致でスキップした場合も出力するが�
 - `JSchException`・`IOException`・`InterruptedException` は同じ例外を再送出し、その他の `Exception` は原因を保持した
   `RuntimeException` で再送出する。
 - 親スレッドで例外を再送出した場合は、再起動以降を実行せず、従来どおりMainでログ出力して手動復旧する。
+- update・upgradeは各ホストで終了コード0のみ正常とする。updateが失敗したホストではupgradeを実行しない。管理端末の更新で異常となった場合は管理端末の遅延再起動を起動しない。
 - 更新失敗時もほかの開始済みタスクはキャンセルせず、終了を待つ。複数の失敗は集約せず、引数順で最初に検出した例外を再送出する。
 
 `getPaperMcVersion` はAPI応答順に系列・候補を探索し、ハイフン（`-`）を含むpre・rc等を除外する。
@@ -202,9 +205,3 @@ Pl3xMapをバージョン不一致でスキップした場合も出力するが�
 - [接続情報ファイル仕様](./290_SERVER_FILE_SPEC)
 - [PaperMC API仕様メモ](./291_PAPERMC_API_NOTE)
 - [例外・エラーハンドリング方針](./292_ERROR_HANDLING)
-
-## 備考（将来対応）
-
-- 将来対応1（ローカル大量出力時の停止リスク）：BashExecは終了待ちの後に標準出力を読み取るため、パイプが満杯になると子プロセスとJava側が相互待ちになる可能性がある。現在の運用では許容し、今回の変更では未解消とする。
-- 将来対応2（SSH標準出力の逐次ログ化）：SshExecは標準出力を配列に蓄積し、コマンド終了後にSshCommandからAplLogへ渡す。実行中の進捗は記録しない現行仕様を許容し、将来対応1とあわせて見直す。
-- 上記2件は解消済みではなく、明示的に保留した事項である。

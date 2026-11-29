@@ -80,18 +80,18 @@
 
 ### ログメッセージ系
 
-| 定数名                   | 値                        | 説明                         |
-|--------------------------|---------------------------|------------------------------|
-| `LOG_LEVEL_SYSTEM`       | `SYS`                     | システムログ                 |
-| `LOG_LEVEL_APPLICATIONS` | `APL`                     | アプリログ                   |
-| `LOG_LEVEL_COMMAND`      | `CMD`                     | コマンドログ                 |
-| `LOG_LEVEL_EXCEPTION`    | `ERR`                     | 例外・異常メッセージ         |
-| `LOG_LEVEL_OUTPUT`       | `OUT`                     | 標準出力ログ                 |
-| `LOG_PARTS_DOL`          | `$ `                      | CMD本文接頭辞                |
-| `LOG_PARTS_LF`           | `\n`                      | LF改行                       |
-| `LOG_FORMAT`             | `[%s %s %s]: %s ＋ LF`    | 日時・サーバIP・レベル・本文 |
-| `LOG_START_MESSAGE`      | `BATCH MAINTENANCE START` | 開始通知                     |
-| `LOG_FINISH_MESSAGE`     | `BATCH MAINTENANCE END`   | 終了通知                     |
+| 定数名                   | 値                        | 説明                             |
+|--------------------------|---------------------------|----------------------------------|
+| `LOG_LEVEL_SYSTEM`       | `SYS`                     | システムログ                     |
+| `LOG_LEVEL_APPLICATIONS` | `APL`                     | アプリログ                       |
+| `LOG_LEVEL_COMMAND`      | `CMD`                     | コマンドログ                     |
+| `LOG_LEVEL_EXCEPTION`    | `ERR`                     | 標準エラー・例外・異常メッセージ |
+| `LOG_LEVEL_OUTPUT`       | `OUT`                     | 標準出力ログ                     |
+| `LOG_PARTS_DOL`          | `$ `                      | CMD本文接頭辞                    |
+| `LOG_PARTS_LF`           | `\n`                      | LF改行                           |
+| `LOG_FORMAT`             | `[%s %s %s]: %s ＋ LF`    | 日時・サーバIP・レベル・本文     |
+| `LOG_START_MESSAGE`      | `BATCH MAINTENANCE START` | 開始通知                         |
+| `LOG_FINISH_MESSAGE`     | `BATCH MAINTENANCE END`   | 終了通知                         |
 
 ### URL フォーマット系
 
@@ -127,23 +127,24 @@
 
 ### その他
 
-| 定数名                         | 値                                            | 説明                                               |
-|--------------------------------|-----------------------------------------------|----------------------------------------------------|
-| `OTHER_ARGS_MSG`               | `The length of the arguments must be 6.`      | 引数不足時の USAGE メッセージ                      |
-| `OTHER_PAPERMC_EXCEPTION`      | `No official version was found.`              | 正式版未検出時の実行時例外メッセージ               |
-| `OTHER_TIME_ZONE`              | `Asia/Tokyo`                                  | 日時文字列生成に使用するタイムゾーン               |
-| `OTHER_DATE_TIME_FMT`          | `yyyyMMddHHmmss`                              | 日時フォーマット文字列                             |
-| `OTHER_USER_AGENT`             | `wakasaba_orchestrator/1.0`                   | HTTP リクエストの User-Agent 文字列                |
-| `OTHER_SERVER_INFO`            | `{host: "%s", port: %d, user: "%s"}`          | サーバ情報のログ出力フォーマット                   |
-| `OTHER_CHANNEL_EXEC_OPTION`    | `exec`                                        | JSch の `openChannel` に渡すチャンネル種別         |
-| `OTHER_SSH_CONFIG`             | `StrictHostKeyChecking`                       | SSH 接続設定キー（known_hosts チェック）           |
-| `OTHER_SSH_CONFIG_VAL`         | `no`                                          | known_hosts チェックを無効化する設定値             |
-| `OTHER_IP_LOCALHOST`           | `localhost`                                   | 管理端末のログIP欄                                 |
-| `OTHER_NOT_ALIVE_MSG`          | `Servers Not Active`                          | 初期疎通不可で全体の保守を開始しない場合の警告ログ |
-| `OTHER_CONNECTION_CHECK`       | `Checking Connection`                         | 初期疎通確認対象の接続情報                         |
-| `OTHER_MOUNT_STATUS_EXCEPTION` | `The mount status is not normal.`             | マウント状態不一致の実行時例外                     |
-| `SERVER_REBOOT_WAIT_LIMIT`     | `600`                                         | 各サーバの再起動後復帰待ち目安（秒）               |
-| `OTHER_REBOOT_EXCEPTION`       | `The server did not restart successfully: %s` | 復帰待ち超過の例外（接続情報を埋込）               |
+| 定数名                         | 値                                                                           | 説明                                               |
+|--------------------------------|------------------------------------------------------------------------------|----------------------------------------------------|
+| `OTHER_ARGS_MSG`               | `The length of the arguments must be 6.`                                     | 引数不足時の USAGE メッセージ                      |
+| `OTHER_PAPERMC_EXCEPTION`      | `No official version was found.`                                             | 正式版未検出時の実行時例外メッセージ               |
+| `OTHER_TIME_ZONE`              | `Asia/Tokyo`                                                                 | 日時文字列生成に使用するタイムゾーン               |
+| `OTHER_DATE_TIME_FMT`          | `yyyyMMddHHmmss`                                                             | 日時フォーマット文字列                             |
+| `OTHER_USER_AGENT`             | `wakasaba_orchestrator/1.0`                                                  | HTTP リクエストの User-Agent 文字列                |
+| `OTHER_SERVER_INFO`            | `{host: "%s", port: %d, user: "%s"}`                                         | サーバ情報のログ出力フォーマット                   |
+| `OTHER_CHANNEL_EXEC_OPTION`    | `exec`                                                                       | JSch の `openChannel` に渡すチャンネル種別         |
+| `OTHER_SSH_CONFIG`             | `StrictHostKeyChecking`                                                      | SSH 接続設定キー（known_hosts チェック）           |
+| `OTHER_SSH_CONFIG_VAL`         | `no`                                                                         | known_hosts チェックを無効化する設定値             |
+| `OTHER_IP_LOCALHOST`           | `localhost`                                                                  | 管理端末のログIP欄                                 |
+| `OTHER_CMD_RET_ABNORMAL`       | `The command terminated abnormally: host = %s: exit_code = %d: command = %s` | 更新異常時の対象ホスト・終了コード・コマンド       |
+| `OTHER_NOT_ALIVE_MSG`          | `Servers Not Active`                                                         | 初期疎通不可で全体の保守を開始しない場合の警告ログ |
+| `OTHER_CONNECTION_CHECK`       | `Checking Connection`                                                        | 初期疎通確認対象の接続情報                         |
+| `OTHER_MOUNT_STATUS_EXCEPTION` | `The mount status is not normal.`                                            | マウント状態不一致の実行時例外                     |
+| `SERVER_REBOOT_WAIT_LIMIT`     | `600`                                                                        | 各サーバの再起動後復帰待ち目安（秒）               |
+| `OTHER_REBOOT_EXCEPTION`       | `The server did not restart successfully: %s`                                | 復帰待ち超過の例外（接続情報を埋込）               |
 
 ---
 

@@ -8,43 +8,32 @@
 | ファイル名       | `SshExec.java`                                                                                                                                                                |
 | 種別             | class（public）                                                                                                                                                               |
 | 責務             | JSch ライブラリを使用してSSHセッションを確立し、1コマンドを実行して標準出力を返す。接続確認（疎通チェック）機能も提供する                                                     |
-| 依存クラス       | `ConnectionInformation`, `WksConstants`                                                                                                                                       |
+| 依存クラス       | `ConnectionInformation`, `WksConstants`、`AplLog`、`ErrLog`                                                                                                                   |
 | 依存ライブラリ   | `com.jcraft.jsch.JSch`, `com.jcraft.jsch.Session`, `com.jcraft.jsch.ChannelExec`（build.gradle: `com.github.mwiede:jsch`、JCraft 版 JSch のフォーク版が同パッケージ名で提供） |
 
 ---
 
 ## フィールド一覧
 
-| フィールド名 | 型                      | 修飾子          | 説明                                                      |
-|--------------|-------------------------|-----------------|-----------------------------------------------------------|
-| `ci`         | `ConnectionInformation` | `private final` | SSH接続に使用するサーバ接続情報                           |
-| `cmd`        | `String`                | `private final` | 実行対象コマンド文字列                                    |
-| `executed`   | `boolean`               | `private`       | コマンドの実行済みフラグ（2重実行防止用）。初期値 `false` |
+| フィールド名    | 型                      | 修飾子          | 説明                                                      |
+|-----------------|-------------------------|-----------------|-----------------------------------------------------------|
+| `ci`            | `ConnectionInformation` | `private final` | SSH接続に使用するサーバ接続情報                           |
+| `cmd`           | `String`                | `private final` | 実行対象コマンド文字列                                    |
+| `checkExitCode` | `boolean`               | `private final` | 終了コードの確認有無。2引数版はfalse                      |
+| `executed`      | `boolean`               | `private`       | コマンドの実行済みフラグ（2重実行防止用）。初期値 `false` |
 
 ---
 
 ## コンストラクタ
 
-### `SshExec(ConnectionInformation ci, String cmd)`
-
 ```java
+public SshExec(ConnectionInformation ci, String cmd, boolean checkExitCode);
+
 public SshExec(ConnectionInformation ci, String cmd);
 ```
 
-#### 処理フロー
-
-```
-1. this.ci = ci
-2. this.cmd = cmd
-3. this.executed = false
-```
-
-#### 引数
-
-| 引数名 | 型                      | 説明                   |
-|--------|-------------------------|------------------------|
-| `ci`   | `ConnectionInformation` | 接続先サーバ情報       |
-| `cmd`  | `String`                | 実行するコマンド文字列 |
+`SshExec(ConnectionInformation ci, String cmd, boolean checkExitCode)` は接続情報、コマンド、終了コード確認フラグを保持し、
+`executed` をfalseとする。2引数版は `this(ci, cmd, false)` に委譲する。
 
 ---
 
@@ -114,42 +103,16 @@ SSHセッションを確立し、コンストラクタで指定されたコマ�
 #### 処理フロー
 
 ```
-1. executed == true の場合 → null を返してリターン（2重実行ガード）
-2. executed = true に設定
-3. getSessionInstance() → session
-4. session.connect()
-5. session.openChannel("exec") → ChannelExec として cast
-6. channelExec.setCommand(cmd)
-7. channelExec.getInputStream() → inputStream
-8. channelExec.connect()
-9. BufferedReader(InputStreamReader(inputStream, UTF_8)) を生成
-
-[読み取りループ]
-10. loop:
-      while (bufferedReader.ready()):
-        responseList.add(bufferedReader.readLine())
-      if (channelExec.isClosed()):
-        break
-      Thread.sleep(1000)
-
-11. channelExec.disconnect()
-12. session.disconnect()
-
-[結果変換]
-13. responseList を String[] に変換して返却
+1. executedならnullを返す。初回はexecutedをtrueにする
+2. セッションを接続し、execチャネルにcmdを設定する
+3. getInputStream()で標準出力を取得し、getErrStream()とci.host()でErrLogを生成する
+4. チャネルを接続し、UTF-8の標準出力リーダーを生成してErrLogをstartする
+5. 標準出力をreadLine()でEOFまで読み、各行をOUTとして登録し、返却用リストにも追加する
+6. チャネルが閉じるまで1秒間隔で待つ
+7. checkExitCodeがtrueならgetExitStatus()を確認し、0以外なら対象ホスト・終了コード・コマンド付き例外
+8. finallyで接続済みのチャネル、セッションの順に切断し、起動済みで動作中のErrLogをjoinする
+9. 正常経路ではErrLog.exceptionDetection()後、標準出力だけをString[]で返す
 ```
-
-#### 読み取りロジックの詳細
-
-```
-outer loop:
-  inner loop:
-    bufferedReader.ready() が true の間 → readLine() で1行読み取り → responseList に追加
-  channelExec.isClosed() が true → outer loop を break
-  そうでなければ Thread.sleep(1000) → 次のデータ到着を待つ
-```
-
-> この方式により、コマンドの実行が完了するまで出力を逃さず収集できる。チャンネルが閉じる = コマンド完了の合図。
 
 #### 戻り値
 
@@ -159,11 +122,12 @@ outer loop:
 
 #### 例外
 
-| 例外クラス             | 発生条件                    |
-|------------------------|-----------------------------|
-| `JSchException`        | SSH接続・チャンネル接続失敗 |
-| `IOException`          | 標準出力の読み取り失敗      |
-| `InterruptedException` | `Thread.sleep` 中の割り込み |
+| 例外クラス             | 発生条件                                                                    |
+|------------------------|-----------------------------------------------------------------------------|
+| `JSchException`        | SSH接続・チャンネル接続失敗                                                 |
+| `IOException`          | 標準出力・標準エラーの読み取り、またはログ初期化失敗                        |
+| `InterruptedException` | チャネル終了待ちまたはErrLog.join中の割り込み                               |
+| `RuntimeException`     | 監視対象コマンドの終了コードが0以外（-1を含む）、またはErrLog内のその他例外 |
 
 ---
 
@@ -205,15 +169,6 @@ JSch を使用してSSHセッションオブジェクトを生成する。この
 
 - `executed` フラグにより、同一インスタンスで `execute()` を2回呼ぶことは不可能。再実行が必要な場合は新しいインスタンスを生成する必要がある。
 - `StrictHostKeyChecking=no` を設定しているため、既知ホストの検証を行わない。セキュリティ上のトレードオフとして、新しいサーバや再起動後のサーバへの接続が失敗しない。
-- `execute()` 内の読み取りループは `channelExec.isClosed()` をトリガーに終了するが、`isClosed()` チェック前の最後の
-  `ready()` ループで残りの出力を取得する設計になっている。
+- `readLine()` は行またはEOFを待つ。OUTを登録した後でコマンドが異常終了しても、登録済みの行を取り消さない。
 - `isAlive()` は新しい `Session` インスタンスを毎回生成するが、`getSessionInstance()` を使い回しているため JSch
   インスタンスも毎回生成される。
-
-## 備考（将来対応）
-
-SshExecのソースは今回変更しない。標準出力を配列で返す現在の契約を維持する。
-
-- 将来対応1（ローカル大量出力時の停止リスク）：BashExecは終了待ちの後に標準出力を読み取るため、パイプが満杯になると子プロセスとJava側が相互待ちになる可能性がある。現在の運用では許容し、今回の変更では未解消とする。
-- 将来対応2（SSH標準出力の逐次ログ化）：SshExecは標準出力を配列に蓄積し、コマンド終了後にSshCommandからAplLogへ渡す。実行中の進捗は記録しない現行仕様を許容し、将来対応1とあわせて見直す。
-- 上記2件は解消済みではなく、明示的に保留した事項である。
