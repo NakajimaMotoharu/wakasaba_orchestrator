@@ -25,6 +25,7 @@
 | 例外クラス                               | 主な発生箇所                          | 原因                                                                                                         |
 |------------------------------------------|---------------------------------------|--------------------------------------------------------------------------------------------------------------|
 | `FileNotFoundException`（`IOException`） | `SshCommand.wgetPaperMc`              | 管理端末上のPaperMCバージョンファイルのオープン失敗                                                          |
+| `IOException`                            | `Main.getServersData`                 | 接続先一覧ファイルの読み込み失敗                                                                             |
 | `IOException`                            | `ConnectionInformation.getCiFromFile` | 接続情報ファイルの読み込み失敗                                                                               |
 | `IOException`                            | `SshExec.execute`                     | SSH標準出力の読み取り失敗                                                                                    |
 | `IOException`                            | `ErrLog.exceptionDetection`           | 標準エラーの読み取り・ログ初期化で保持した例外を実行側へ再送出                                               |
@@ -51,6 +52,7 @@
 | `RuntimeException`           | `SshCommand.waitForBecomeActive`          | 失敗したSSH接続試行後、指定秒数の経過を検出           |
 | `NumberFormatException`      | `BashExec.getNowTime`                     | UNIX時刻の先頭行をlongに変換できない                  |
 | `NumberFormatException`      | `ConnectionInformation.getCiFromFile`     | 接続情報ファイルの2行目が整数値でない                 |
+| `IndexOutOfBoundsException`  | `Main.getServersData`                     | 一覧が6行未満。7行目以降は未使用で例外にしない        |
 | `IndexOutOfBoundsException`  | `ConnectionInformation.getCiFromFile`     | 接続情報ファイルが4行未満                             |
 | `JacksonException`（非検査） | `PaperUrlGen` 全メソッド                  | JSONパース失敗（APIレスポンス形式の変更等）           |
 | `NullPointerException`       | `PaperUrlGen` 全メソッド                  | JSONのキーが存在しない場合                            |
@@ -70,7 +72,7 @@
 
 ## 並列更新の例外伝播（No.310）
 
-子スレッドは例外を保持して終了し、親は全join後に引数順で検出する。
+子スレッドは例外を保持して終了し、親は全join後に一覧順で検出する。
 JSchException・IOException・InterruptedExceptionは同じ例外を再送出し、その他ExceptionはRuntimeException(cause)とする。
 開始済みのほかの更新をキャンセルせず、例外の集約も行わない。親のjoin割り込み時も子のキャンセルは追加しない。
 
@@ -91,20 +93,22 @@ AplLog.join割り込み → Main.throws InterruptedException → JVM
 `SshCommand.waitForBecomeActive()` → `SshExec.isAlive()` の流れにおいて、  
 `session.connect(60000)` が投げるすべての `JSchException` は `isAlive()` 内で `false` として吸収すること。
 
-これにより `shutdown` 後の再起動待ちがポーリングで実現される。  
+これにより、`daily` の再起動指示後と `start` の電源投入後にSSH復帰を待てる。`stop` は停止指示後の復帰を待たない。
 なお、`getSessionInstance()` 内での `JSchException`（秘密鍵読込失敗等）は吸収せず上位に伝播させること。
 
 ---
 
 ## ログ未出力・不完全出力のケース
 
-| 状況                   | 結果                                                                             |
-|------------------------|----------------------------------------------------------------------------------|
-| 引数が6つでない        | USAGEのみ。AplLogとファイルは作成しない                                          |
-| 初回ログオープン失敗   | 開始ログ前にIOException。ワークフローを開始しない                                |
-| 業務例外               | それまでのログと例外各行ERR、SYS終了を記録して終了                               |
-| 終了通知後の追加       | 受付せず破棄する。全発行処理完了後に通知する運用前提                             |
-| コマンド実行途中の異常 | 既に登録したOUT・ERRは残る。未読の行やログ受付終了後の行まで記録される保証はない |
+| 状況                     | 結果                                                                                      |
+|--------------------------|-------------------------------------------------------------------------------------------|
+| 引数が2つでない          | USAGEのみ。AplLogとファイルは作成しない                                                   |
+| 一覧が読めない・6行未満  | 開始ログ後にlocalhostのERRとSYS終了を記録。モード判定前に中止                             |
+| 一覧読込成功・未知モード | `OTHER_MODE_NOTFOUND` 付き例外をERRに直接記録。個別ファイルは開かず、サーバ操作も行わない |
+| 初回ログオープン失敗     | 開始ログ前にIOException。ワークフローを開始しない                                         |
+| 業務例外                 | それまでのログと例外各行ERR、SYS終了を記録して終了                                        |
+| 終了通知後の追加         | 受付せず破棄する。全発行処理完了後に通知する運用前提                                      |
+| コマンド実行途中の異常   | 既に登録したOUT・ERRは残る。未読の行やログ受付終了後の行まで記録される保証はない          |
 
 ---
 

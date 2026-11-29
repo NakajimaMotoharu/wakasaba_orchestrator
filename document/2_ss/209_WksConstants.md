@@ -25,6 +25,14 @@
 | `SERVER_VPN`      | `int` | `4` | VPNサーバ                     |
 | `SERVER_NAS`      | `int` | `5` | NASサーバ（共有操作から除外） |
 
+### 実行モード定数
+
+| 定数名       | 型       | 値        | 用途                       |
+|--------------|----------|-----------|----------------------------|
+| `MODE_DAILY` | `String` | `"daily"` | 通常業務：朝バッチ         |
+| `MODE_STOP`  | `String` | `"stop"`  | 特殊業務：臨時の停止       |
+| `MODE_START` | `String` | `"start"` | 特殊業務：電源投入後の起動 |
+
 ### ファイルパス系
 
 | 定数名                           | 型       | 値                                           | 説明                                                        |
@@ -47,7 +55,8 @@
 |--------------------------|----------|--------------------------------------------------------------------------------|-------------------------------------------------------------|
 | `CMD_UPDATE`             | `String` | `"sudo apt update"`                                                            | パッケージリスト更新コマンド                                |
 | `CMD_UPGRADE`            | `String` | `"sudo apt upgrade -y"`                                                        | パッケージアップグレードコマンド（自動承認）                |
-| `CMD_SHUTDOWN`           | `String` | `"sudo shutdown -r now"`                                                       | 即時再起動コマンド                                          |
+| `CMD_REBOOT`             | `String` | `"sudo shutdown -r now"`                                                       | 即時再起動コマンド                                          |
+| `CMD_SHUTDOWN`           | `String` | `"sudo shutdown -h now"`                                                       | リモート停止コマンド                                        |
 | `CMD_WGET_PAPERMC`       | `String` | `"wget -O /home/mini/download/paper.jar --user-agent=\"%s\" %s"`               | PaperMCダウンロードコマンド。`%s` にUA文字列・URLを埋め込む |
 | `CMD_WGET_PL3XMAP`       | `String` | `"wget -O /home/mini/download/pl3xmap.jar --user-agent=\"%s\" %s"`             | Pl3xMapダウンロードコマンド。`%s` にUA文字列・URLを埋め込む |
 | `CMD_PAPERMC_HASH`       | `String` | `"sha256sum /home/mini/download/paper.jar"`                                    | PaperMC JARのSHA256ハッシュ取得コマンド                     |
@@ -121,7 +130,8 @@
 
 | 定数名                         | 型       | 値                                                                             | 説明                                               |
 |--------------------------------|----------|--------------------------------------------------------------------------------|----------------------------------------------------|
-| `OTHER_ARGS_MSG`               | `String` | `"The length of the arguments must be 6."`                                     | 引数不足時のUSAGEメッセージ                        |
+| `OTHER_ARGS_MSG`               | `String` | `"The length of the arguments must be 2."`                                     | 引数個数不正時のUSAGEメッセージ                    |
+| `OTHER_MODE_NOTFOUND`          | `String` | `"The mode you specified could not be found: %s"`                              | 未知モードのERRメッセージ（%sは指定値）            |
 | `OTHER_PAPERMC_EXCEPTION`      | `String` | `"No official version was found."`                                             | 正式版未検出時の実行時例外メッセージ               |
 | `OTHER_TIME_ZONE`              | `String` | `"Asia/Tokyo"`                                                                 | 日時文字列生成に使用するタイムゾーン               |
 | `OTHER_DATE_TIME_FMT`          | `String` | `"yyyyMMddHHmmss"`                                                             | 日時フォーマット文字列                             |

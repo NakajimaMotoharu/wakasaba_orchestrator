@@ -25,6 +25,14 @@
 | `SERVER_VPN`      | `4` | VPNサーバ                     |
 | `SERVER_NAS`      | `5` | NASサーバ（共有操作から除外） |
 
+### 実行モード定数
+
+| 定数名       | 値      | 用途                       |
+|--------------|---------|----------------------------|
+| `MODE_DAILY` | `daily` | 通常業務：朝バッチ         |
+| `MODE_STOP`  | `stop`  | 特殊業務：臨時の停止       |
+| `MODE_START` | `start` | 特殊業務：電源投入後の起動 |
+
 ### ファイルパス系
 
 | 定数名                           | 値                                                     | 説明                                                        |
@@ -49,7 +57,8 @@
 |--------------------------|------------------------------------------------------------------------------|----------------------------------------------------------|
 | `CMD_UPDATE`             | `sudo apt update`                                                            | パッケージリスト更新コマンド                             |
 | `CMD_UPGRADE`            | `sudo apt upgrade -y`                                                        | パッケージアップグレードコマンド（自動承認）             |
-| `CMD_SHUTDOWN`           | `sudo shutdown -r now`                                                       | 即時再起動コマンド                                       |
+| `CMD_REBOOT`             | `sudo shutdown -r now`                                                       | 即時再起動コマンド                                       |
+| `CMD_SHUTDOWN`           | `sudo shutdown -h now`                                                       | リモート停止コマンド                                     |
 | `CMD_WGET_PAPERMC`       | `wget -O /home/mini/download/paper.jar --user-agent="%s" %s`                 | PaperMC ダウンロードコマンド。`%s` に UA・URL を埋め込む |
 | `CMD_WGET_PL3XMAP`       | `wget -O /home/mini/download/pl3xmap.jar --user-agent="%s" %s`               | Pl3xMap ダウンロードコマンド。`%s` に UA・URL を埋め込む |
 | `CMD_PAPERMC_HASH`       | `sha256sum /home/mini/download/paper.jar`                                    | PaperMC JAR の SHA256 ハッシュ取得コマンド               |
@@ -129,7 +138,8 @@
 
 | 定数名                         | 値                                                                           | 説明                                               |
 |--------------------------------|------------------------------------------------------------------------------|----------------------------------------------------|
-| `OTHER_ARGS_MSG`               | `The length of the arguments must be 6.`                                     | 引数不足時の USAGE メッセージ                      |
+| `OTHER_ARGS_MSG`               | `The length of the arguments must be 2.`                                     | 引数個数不正時の USAGE メッセージ                  |
+| `OTHER_MODE_NOTFOUND`          | `The mode you specified could not be found: %s`                              | 未知モードのERRメッセージ（%sは指定値）            |
 | `OTHER_PAPERMC_EXCEPTION`      | `No official version was found.`                                             | 正式版未検出時の実行時例外メッセージ               |
 | `OTHER_TIME_ZONE`              | `Asia/Tokyo`                                                                 | 日時文字列生成に使用するタイムゾーン               |
 | `OTHER_DATE_TIME_FMT`          | `yyyyMMddHHmmss`                                                             | 日時フォーマット文字列                             |

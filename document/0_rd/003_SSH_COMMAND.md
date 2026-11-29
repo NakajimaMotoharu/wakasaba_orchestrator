@@ -24,10 +24,13 @@
 - `sudo apt upgrade -y` を対象サーバ上で実行できること。
 - 実行前にCMDを1回登録すること。標準出力・標準エラーの逐次記録は実行部品に委ねること。
 
-### SC-03：サーバ再起動コマンドの実行
+### SC-03：サーバ再起動・停止コマンドの実行
 
 - `sudo shutdown -r now` を対象サーバ上で実行できること。
 - 実行前にCMDを1回登録すること。標準出力・標準エラーの逐次記録は実行部品に委ねること。
+
+`reboot` は朝バッチ用。`shutdown` は停止モード専用で、対象サーバへ `sudo shutdown -h now`
+を指示する。どちらも終了コードを判定せず、取得できないことだけでは例外にしない。
 
 ### SC-04：PaperMCサービス停止コマンドの実行
 
@@ -133,6 +136,7 @@
 |----------------------------------|------------|------------------|---------------------------------------------------------------------------------------------|
 | `update`                         | `void`     | `public static`  | `CMD_UPDATE` を引数に `runCommand` を呼び出すラッパー                                       |
 | `upgrade`                        | `void`     | `public static`  | `CMD_UPGRADE` を引数に `runCommand` を呼び出すラッパー                                      |
+| `reboot`                         | `void`     | `public static`  | `CMD_REBOOT` を引数に `runCommand` を呼び出すラッパー                                       |
 | `shutdown`                       | `void`     | `public static`  | `CMD_SHUTDOWN` を引数に `runCommand` を呼び出すラッパー                                     |
 | `stopPaperMC`                    | `void`     | `public static`  | `CMD_PAPERMC_END` を引数に `runCommand` を呼び出すラッパー                                  |
 | `startSchubert`                  | `void`     | `public static`  | `CMD_SCHUBERT_START` を引数に `runCommand` を呼び出すラッパー                               |

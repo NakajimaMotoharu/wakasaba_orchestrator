@@ -24,7 +24,8 @@
 |----------------------------------|------------|------------------|------------------------------------------------------------------------------|
 | `update`                         | `void`     | `public static`  | `sudo apt update` を実行する                                                 |
 | `upgrade`                        | `void`     | `public static`  | `sudo apt upgrade -y` を実行する                                             |
-| `shutdown`                       | `void`     | `public static`  | `sudo shutdown -r now` を実行する                                            |
+| `reboot`                         | `void`     | `public static`  | `sudo shutdown -r now` を実行する                                            |
+| `shutdown`                       | `void`     | `public static`  | `sudo shutdown -h now` を実行する                                            |
 | `stopPaperMC`                    | `void`     | `public static`  | `sudo systemctl stop papermc` を実行する                                     |
 | `startSchubert`                  | `void`     | `public static`  | Schubert起動シェルを実行する                                                 |
 | `stopSchubert`                   | `void`     | `public static`  | Schubert停止シェルを実行する                                                 |
@@ -43,7 +44,7 @@
 
 ## 処理フロー
 
-### `update` / `upgrade` / `shutdown` / `stopPaperMC` / `startPaperMC` / `startSchubert` /
+### `update` / `upgrade` / `reboot` / `shutdown` / `stopPaperMC` / `startPaperMC` / `startSchubert` /
 
 `stopSchubert` / `backupPaperMC`
 
@@ -54,6 +55,7 @@
 |-----------------|------------------------|
 | `update`        | `CMD_UPDATE`           |
 | `upgrade`       | `CMD_UPGRADE`          |
+| `reboot`        | `CMD_REBOOT`           |
 | `shutdown`      | `CMD_SHUTDOWN`         |
 | `stopPaperMC`   | `CMD_PAPERMC_END`      |
 | `startSchubert` | `CMD_SCHUBERT_START`   |

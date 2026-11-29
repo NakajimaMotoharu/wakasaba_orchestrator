@@ -24,7 +24,8 @@
 |----------------------------------|------------|------------------|--------------------------------------------------------------------------|
 | `update`                         | `void`     | `public static`  | `sudo apt update` を実行する                                             |
 | `upgrade`                        | `void`     | `public static`  | `sudo apt upgrade -y` を実行する                                         |
-| `shutdown`                       | `void`     | `public static`  | `sudo shutdown -r now` を実行する                                        |
+| `reboot`                         | `void`     | `public static`  | `sudo shutdown -r now` を実行する                                        |
+| `shutdown`                       | `void`     | `public static`  | `sudo shutdown -h now` を実行する                                        |
 | `wgetPaperMc`                    | `void`     | `public static`  | PaperMC・Pl3xMapをダウンロードし、管理端末へバージョンファイルを出力する |
 | `movePaperMc`                    | `void`     | `public static`  | ダウンロードしたPaperMC・Pl3xMapをSHA検証後に本番ディレクトリへ移動する  |
 | `startPaperMC`                   | `void`     | `public static`  | `sudo systemctl start papermc` を実行する                                |
@@ -65,6 +66,18 @@ public static void upgrade(ConnectionInformation ci)
 
 ---
 
+### `reboot(ConnectionInformation ci)`
+
+```java
+public static void reboot(ConnectionInformation ci)
+        throws JSchException, InterruptedException, IOException;
+```
+
+`runCommand(ci, WksConstants.CMD_REBOOT)` を呼び出す単純なラッパー。
+朝バッチでリモートの即時再起動（`sudo shutdown -r now`）を指示する。
+
+---
+
 ### `shutdown(ConnectionInformation ci)`
 
 ```java
@@ -73,7 +86,7 @@ public static void shutdown(ConnectionInformation ci)
 ```
 
 `runCommand(ci, WksConstants.CMD_SHUTDOWN)` を呼び出す単純なラッパー。  
-対象サーバは即時再起動する（`sudo shutdown -r now`）。
+停止モードでリモートの停止（`sudo shutdown -h now`）を指示する。再起動・停止とも終了コードの確認は無効。終了コード未取得を理由に異常終了せず、実際の電源断完了も判定しない。
 
 ---
 
@@ -258,7 +271,7 @@ private static String[] runCommand(ConnectionInformation ci, String cmd, boolean
         throws JSchException, InterruptedException, IOException;
 ```
 
-コマンド実行の共通処理。`update`・`upgrade`・`shutdown`・`startPaperMC`・`stopPaperMC`・`startSchubert`・
+コマンド実行の共通処理。`update`・`upgrade`・`reboot`・`shutdown`・`startPaperMC`・`stopPaperMC`・`startSchubert`・
 `stopSchubert`・`backupPaperMC`・`wgetPaperMc`・`mount`・`umount`
 から呼ばれる（
 `movePaperMc` は内部で直接 `SshExec` を操作するため、このメソッドを経由しない）。

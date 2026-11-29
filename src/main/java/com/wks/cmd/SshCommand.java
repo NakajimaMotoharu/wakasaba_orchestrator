@@ -39,7 +39,20 @@ public class SshCommand {
     }
 
     /**
-     * shutdownコマンドの実行
+     * rebootコマンドの実行
+     *
+     * @param ci サーバ情報
+     * @throws JSchException        SSHコマンド実行に失敗
+     * @throws InterruptedException SSHコマンド実行に失敗
+     * @throws IOException          SSHコマンド標準出力取得に失敗
+     */
+    public static void reboot(ConnectionInformation ci) throws JSchException, InterruptedException, IOException {
+        // rebootコマンドの実行
+        runCommand(ci, WksConstants.CMD_REBOOT);
+    }
+
+    /**
+     * シャットダウンコマンドの実行
      *
      * @param ci サーバ情報
      * @throws JSchException        SSHコマンド実行に失敗
@@ -47,7 +60,7 @@ public class SshCommand {
      * @throws IOException          SSHコマンド標準出力取得に失敗
      */
     public static void shutdown(ConnectionInformation ci) throws JSchException, InterruptedException, IOException {
-        // shutdownコマンドの実行
+        // シャットダウンコマンドの実行
         runCommand(ci, WksConstants.CMD_SHUTDOWN);
     }
 

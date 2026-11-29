@@ -16,22 +16,22 @@
 
 ### WF-01：接続情報一括設定・全機疎通確認
 
-6ファイルを先に読み込み、サービス停止前に全機疎通確認を行うこと。
+daily・stopは6ファイルを先に読み込み、サービス停止前に全機疎通確認を行うこと。
 確認対象をログへ記録し、最初の疎通不可で警告を出し、管理端末を含む全体の保守を開始せず復帰すること。
 
-### WF-02：工程単位の全台メンテナンス
+### WF-02：朝バッチの工程単位の全台メンテナンス
 
 全台を同じ時間帯に保守し、OS更新工程のみサーバ間を並列化すること。
-同一サーバ内はupdate→upgradeの順序を維持し、ほかの工程は引数順に直列実行すること。順序は次のとおりとする。
+同一サーバ内はupdate→upgradeの順序を維持し、ほかの工程は一覧順に直列実行すること。順序は次のとおりとする。
 
 ```
 1. setConnectionInformation(servers): 6ファイルを読み込み cis[0]～cis[5] を設定
-2. isAllAlive(cis): 引数順に確認前ログを追記しSSH疎通確認
+2. isAllAlive(cis): 一覧順に確認前ログを追記しSSH疎通確認
    最初の疎通不可 → Servers Not Active → 保守せずMainへ復帰
 3. systemStop(cis): PaperMC停止 → Schubert停止 → 管理端末で60秒待機（1回）
 4. allUMount(cis): サーバ0～4の /nas・/share を解除し、findmntの出力がないことを確認
 5. allUpdate(cis): サーバ0～5を並列更新（各台 update → upgrade）
-   全スレッドのjoin → 引数順の例外検出 → 全件正常なら次工程へ
+   全スレッドのjoin → 一覧順の例外検出 → 全件正常なら次工程へ
 6. allReboot(cis): サーバ0～5へ順に再起動指示
 7. BashExec.waitOneMin(): 管理端末で60秒待機（1回）
 8. allRebootComplete(cis): サーバ0～5を順に確認（各呼び出し600秒目安）
@@ -46,7 +46,7 @@
 
 ### WF-03：対象サーバの役割
 
-| インデックス | 定数              | 役割             | 保守対象                                                           |
+| インデックス | 定数              | 役割             | 朝バッチの保守対象                                                 |
 |--------------|-------------------|------------------|--------------------------------------------------------------------|
 | 0            | `SERVER_TEST`     | テスト           | OS更新・再起動・共有解除と復旧                                     |
 | 1            | `SERVER_PAPER`    | PaperMC          | OS更新・再起動・共有解除と復旧・PaperMC停止/バックアップ/更新/起動 |
@@ -68,12 +68,24 @@ Mainが例外をAplLogのERRへ渡し、SYS終了ログ追加・受付終了・j
 - サーバ0～5（NASを含む）ごとに `UpdateThread` を作成し、全タスクを開始すること。
 - 各タスクでは `SshCommand.update(ci)` → `SshCommand.upgrade(ci)` の順に実行すること。
 - 全スレッドの `join()` 後に例外を検出し、例外がなければ再起動へ進むこと。
-- 更新スレッド内の例外は保存し、全スレッドの終了待ち後に親スレッドで引数順に検出する。
+- 更新スレッド内の例外は保存し、全スレッドの終了待ち後に親スレッドで一覧順に検出する。
 - `JSchException`・`IOException`・`InterruptedException` は同じ例外を再送出し、その他の `Exception` は原因を保持した
   `RuntimeException` で再送出する。
 - 親スレッドで例外を再送出した場合は、再起動以降を実行せず、従来どおりMainでログ出力して手動復旧する。
 - update・upgradeは各ホストで終了コード0のみ正常とする。updateが失敗したホストではupgradeを実行しない。管理端末の更新で異常となった場合は管理端末の遅延再起動を起動しない。
-- 更新失敗時もほかの開始済みタスクはキャンセルせず、終了を待つ。複数の失敗は集約せず、引数順で最初に検出した例外を再送出する。
+- 更新失敗時もほかの開始済みタスクはキャンセルせず、終了を待つ。複数の失敗は集約せず、一覧順で最初に検出した例外を再送出する。
+
+---
+
+### WF-06：臨時メンテナンスの停止
+
+両サービスの停止前に全6台のSSH疎通を確認する。1台でも不可なら警告を記録し、サービス・共有・電源には手を加えない。全機が応答した場合のみ、PaperMC・Schubert停止 →
+管理端末で60秒待機 → サーバ0～4の `/nas`・`/share` を解除・確認 → サーバ0～5に順に停止指示とする。管理端末は停止せず、各機の電源断完了は監視しない。
+
+### WF-07：電源投入後のシステム起動
+
+外部で電源投入したサーバ0～5のSSH復帰を一覧順に待つ（1台あたり600秒目安）。全機が応答してからサーバ0～4の `/nas`・`/share`
+をマウント・確認し、PaperMC、Schubertの順に起動する。復帰待ち失敗時はマウント・サービス起動へ進まない。電源投入、事前の固定60秒待機、OS更新、PaperMCバックアップ・更新、管理端末の再起動は行わない。
 
 ---
 
@@ -87,13 +99,16 @@ Mainが例外をAplLogのERRへ渡し、SYS終了ログ追加・受付終了・j
 
 | メソッド名                                       | 戻り値型                  | 修飾子           | 処理                                        |
 |--------------------------------------------------|---------------------------|------------------|---------------------------------------------|
-| `execScheduledJob(String[] servers)`             | `void`                    | `public static`  | 6接続ファイルで全体の工程を実行             |
-| `setConnectionInformation(String[] servers)`     | `ConnectionInformation[]` | `private static` | 全ファイルを引数順に読込                    |
+| `execScheduledJob(String[] servers)`             | `void`                    | `public static`  | daily：朝バッチの全工程を実行               |
+| `execShutdown(String[] servers)`                 | `void`                    | `public static`  | stop：全リモート機に停止指示                |
+| `execStart(String[] servers)`                    | `void`                    | `public static`  | start：SSH復帰後に共有・サービスを起動      |
+| `setConnectionInformation(String[] servers)`     | `ConnectionInformation[]` | `private static` | 全ファイルを一覧順に読込                    |
 | `isAllAlive(ConnectionInformation[] cis)`        | `boolean`                 | `private static` | 各対象をログへ記録し、最初の疎通不可でfalse |
 | `systemStop(ConnectionInformation[] cis)`        | `void`                    | `private static` | 両サービス停止後に共通60秒待機              |
 | `allUMount(ConnectionInformation[] cis)`         | `void`                    | `private static` | NASを除き共有解除・状態確認                 |
 | `allUpdate(ConnectionInformation[] cis)`         | `void`                    | `private static` | 全6台の並列更新・全join・例外検出           |
 | `allReboot(ConnectionInformation[] cis)`         | `void`                    | `private static` | 全6台へ再起動指示                           |
+| `allShutdown(ConnectionInformation[] cis)`       | `void`                    | `private static` | リモート0～5に一覧順で停止を指示            |
 | `allRebootComplete(ConnectionInformation[] cis)` | `void`                    | `private static` | 各台600秒目安のSSH復帰待ち                  |
 | `allMount(ConnectionInformation[] cis)`          | `void`                    | `private static` | NASを除き共有接続・状態確認                 |
 | `systemPreSetup(ConnectionInformation[] cis)`    | `void`                    | `private static` | PaperMCバックアップ・取得・配置             |
@@ -155,14 +170,14 @@ Mainが例外をAplLogのERRへ渡し、SYS終了ログ追加・受付終了・j
 
 
 - 工程の順序は維持し、OS更新工程のみサーバ間を並列化する。共有操作・再起動・復帰確認・アプリ操作は従来どおり直列とする。
-- 全機疎通確認はサービス停止前に行い、最初の失敗で中止する。管理端末のOS更新も開始しない。
+- daily・stopの全機疎通確認はサービス停止前に行い、最初の失敗で中止する。管理端末のOS更新も開始しない。
 - NAS以外のリモート5台には `/nas`・`/share` の設定、`findmnt` と必要な権限があることを前提とする。管理端末は共有操作対象外。
 - 両サービス停止後の固定待機は管理端末で1回60秒のみ。停止状態の動的確認は行わない。
-- 全台再起動指示後も管理端末で1回60秒待機し、その後SSH復帰を待つ。boot_idは確認しない。
+- dailyでは全台再起動指示後も管理端末で1回60秒待機し、その後SSH復帰を待つ。boot_idは確認しない。
 - 復帰待ちはサーバごとに `SERVER_REBOOT_WAIT_LIMIT = 600` 秒を指定する。失敗した試行後に期限超過を確認し、最後の試行が成功すれば期限後でも続行する。厳密な600秒の締切ではない。
 - SSH疎通確認は `session.connect(60000)` を使用する。通常のコマンド実行前の1引数版待機は `Integer.MAX_VALUE`
   秒を指定するため、再起動後の明示待機とは異なる。
 - バックアップ・ダウンロード・配置は全台復帰と全共有再マウント後。バージョンファイルの内容・出力端末・SHA検証前の出力仕様はNo.307・308から変更しない。
 - マウント有無は `findmnt` の標準出力の有無で判定する。状態不一致は実行時例外。共有元照合、確認コマンド自体の失敗検知、解除リトライは追加しない。
 - 例外時は残りの工程を打ち切り、サービスの自動復旧やロールバックは行わない。PaperMC処理の例外でもSchubertを起動せず、手動復旧する。
-- 自サーバの再起動は従来どおり60秒遅延バックグラウンド実行。
+- dailyでの自サーバの再起動は従来どおり60秒遅延バックグラウンド実行。

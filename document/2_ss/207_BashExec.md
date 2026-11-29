@@ -93,14 +93,13 @@ public static void shutdown() throws IOException;
 
 > `InterruptedException` が発生しないのは `process.waitFor()` を呼ばないため。
 
-#### SSHコマンドの `shutdown` との相違点
+#### リモートと管理端末の電源操作
 
-| 項目         | `SshCommand.shutdown()`        | `BashExec.shutdown()`                  |
-|--------------|--------------------------------|----------------------------------------|
-| コマンド     | `sudo shutdown -r now`         | `(sleep 60 && sudo shutdown -r now) &` |
-| 実行方式     | SSH / 即時実行                 | Bash / バックグラウンド・60秒遅延      |
-| プロセス待機 | `SshExec.execute()` で完了待ち | `start()` のみ（待機なし）             |
-| 目的         | リモートサーバの即時再起動     | 自サーバをバッチ終了後に再起動         |
+| 呼び出し                  | モード・対象    | コマンド                               | 待機・確認                        |
+|---------------------------|-----------------|----------------------------------------|-----------------------------------|
+| `SshCommand.reboot(ci)`   | daily・リモート | `sudo shutdown -r now`                 | SSHで指示し、復帰は別工程で確認   |
+| `SshCommand.shutdown(ci)` | stop・リモート  | `sudo shutdown -h now`                 | SSHで指示。電源断完了は確認しない |
+| `BashExec.shutdown()`     | daily・管理端末 | `(sleep 60 && sudo shutdown -r now) &` | ローカルで起動し、終了を待たない  |
 
 ---
 
